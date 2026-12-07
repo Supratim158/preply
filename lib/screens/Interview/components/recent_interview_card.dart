@@ -1,6 +1,7 @@
 
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:preply/theme/app_colors.dart';
 import 'package:preply/widgets/animated_button.dart';
 
 class RecentInterviewCard extends StatelessWidget {
@@ -9,6 +10,7 @@ class RecentInterviewCard extends StatelessWidget {
   final String interviewDate;
   final String duration;
   final String performance;
+  final bool isCompleted;
   final VoidCallback onSeeDetails;
 
   const RecentInterviewCard({
@@ -18,6 +20,7 @@ class RecentInterviewCard extends StatelessWidget {
     required this.interviewDate,
     required this.duration,
     required this.performance,
+    this.isCompleted = true,
     required this.onSeeDetails,
   });
 
@@ -32,9 +35,10 @@ class RecentInterviewCard extends StatelessWidget {
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(24),
-            color: Colors.white.withOpacity(0.055),
+            color: context.cardBg,
+            boxShadow: context.cardShadow,
             border: Border.all(
-              color: Colors.white.withOpacity(0.12),
+              color: context.cardBorder,
             ),
           ),
           child: Column(
@@ -43,11 +47,11 @@ class RecentInterviewCard extends StatelessWidget {
               // Header
               Row(
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       'Recent Interview',
                       style: TextStyle(
-                        color: Colors.white,
+                        color: context.textPrimary,
                         fontSize: 19,
                         fontWeight: FontWeight.bold,
                       ),
@@ -59,23 +63,30 @@ class RecentInterviewCard extends StatelessWidget {
                       vertical: 6,
                     ),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF37D6A0)
-                          .withOpacity(0.12),
+                      color: isCompleted
+                          ? const Color(0xFF37D6A0).withOpacity(0.12)
+                          : const Color(0xFFF59E0B).withOpacity(0.12),
                       borderRadius: BorderRadius.circular(20),
                     ),
-                    child: const Row(
+                    child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(
-                          Icons.check_circle_rounded,
+                          isCompleted
+                              ? Icons.check_circle_rounded
+                              : Icons.cancel_outlined,
                           size: 14,
-                          color: Color(0xFF37D6A0),
+                          color: isCompleted
+                              ? const Color(0xFF37D6A0)
+                              : const Color(0xFFF59E0B),
                         ),
-                        SizedBox(width: 5),
+                        const SizedBox(width: 5),
                         Text(
-                          'Completed',
+                          isCompleted ? 'Complete' : 'Incomplete',
                           style: TextStyle(
-                            color: Color(0xFF37D6A0),
+                            color: isCompleted
+                                ? const Color(0xFF37D6A0)
+                                : const Color(0xFFF59E0B),
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
                           ),
@@ -118,8 +129,8 @@ class RecentInterviewCard extends StatelessWidget {
                       children: [
                         Text(
                           score,
-                          style: const TextStyle(
-                            color: Colors.white,
+                          style: TextStyle(
+                            color: context.textPrimary,
                             fontSize: 25,
                             fontWeight: FontWeight.bold,
                           ),
@@ -127,7 +138,7 @@ class RecentInterviewCard extends StatelessWidget {
                         Text(
                           'SCORE',
                           style: TextStyle(
-                            color: Colors.white.withOpacity(0.65),
+                            color: context.textSecondary,
                             fontSize: 9,
                             letterSpacing: 1.2,
                             fontWeight: FontWeight.w600,
@@ -146,8 +157,8 @@ class RecentInterviewCard extends StatelessWidget {
                       children: [
                         Text(
                           role,
-                          style: const TextStyle(
-                            color: Colors.white,
+                          style: TextStyle(
+                            color: context.textPrimary,
                             fontSize: 17,
                             fontWeight: FontWeight.w700,
                           ),
@@ -175,18 +186,18 @@ class RecentInterviewCard extends StatelessWidget {
                 width: double.infinity,
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.045),
+                  color: context.isDark ? context.innerCardBg : const Color(0xFFEEF2FF),
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(
-                    color: Colors.white.withOpacity(0.07),
+                    color: context.isDark ? context.innerCardBorder : const Color(0xFFC7D2FE),
                   ),
                 ),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.auto_awesome_rounded,
-                      color: Color(0xFF9B8AFF),
+                      color: context.isDark ? const Color(0xFF9B8AFF) : const Color(0xFF6366F1),
                       size: 20,
                     ),
                     const SizedBox(width: 10),
@@ -195,10 +206,10 @@ class RecentInterviewCard extends StatelessWidget {
                         crossAxisAlignment:
                         CrossAxisAlignment.start,
                         children: [
-                          const Text(
+                          Text(
                             'AI Performance Insight',
                             style: TextStyle(
-                              color: Colors.white,
+                              color: context.isDark ? context.textPrimary : const Color(0xFF4338CA),
                               fontSize: 13,
                               fontWeight: FontWeight.w700,
                             ),
@@ -207,7 +218,7 @@ class RecentInterviewCard extends StatelessWidget {
                           Text(
                             performance,
                             style: TextStyle(
-                              color: Colors.white.withOpacity(0.68),
+                              color: context.textSecondary,
                               fontSize: 12,
                               height: 1.5,
                             ),
@@ -225,8 +236,8 @@ class RecentInterviewCard extends StatelessWidget {
               SizedBox(
                 width: double.infinity,
                 child: AnimatedButton(
-                  text: 'See Details',
-                  icon: Icons.arrow_forward_rounded,
+                  text: isCompleted ? 'See Details' : 'Incomplete',
+                  icon: isCompleted ? Icons.arrow_forward_rounded : Icons.lock_outline_rounded,
                   onPressed: onSeeDetails,
                 ),
               ),
@@ -261,7 +272,7 @@ class _InfoRow extends StatelessWidget {
           child: Text(
             text,
             style: TextStyle(
-              color: Colors.white.withOpacity(0.65),
+              color: context.textSecondary,
               fontSize: 12,
             ),
           ),

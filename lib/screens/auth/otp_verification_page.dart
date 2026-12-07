@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../constants/links.dart';
+import '../../theme/app_colors.dart';
 import '../../utils/app_snackbar.dart';
 import '../../widgets/animated_button.dart';
 import '../../widgets/app_text_field.dart';
@@ -41,15 +42,7 @@ class _OtpVerificationPageState extends State<OtpVerificationPage> {
   Future<void> _verifyOtp() async {
     final otpText = otpController.text.trim();
     if (otpText.isEmpty || otpText.length < 4) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Please enter the complete OTP code',
-            style: TextStyle(color: Colors.black),
-          ),
-          backgroundColor: Colors.orange,
-        ),
-      );
+      showAppSnackBar(context, 'Please enter the complete OTP code');
       return;
     }
 
@@ -74,7 +67,8 @@ class _OtpVerificationPageState extends State<OtpVerificationPage> {
 
       if (response.statusCode == 200 && jsonResponse['status'] == true) {
         final prefs = await SharedPreferences.getInstance();
-        final String userToken = jsonResponse['userToken'] ?? widget.token ?? '';
+        final String userToken =
+            jsonResponse['userToken'] ?? widget.token ?? '';
         if (userToken.isNotEmpty) {
           await prefs.setString('token', userToken);
           PushNotificationService.initialize(
@@ -95,28 +89,12 @@ class _OtpVerificationPageState extends State<OtpVerificationPage> {
         );
       } else {
         final message = jsonResponse['message'] ?? 'Invalid OTP code';
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              message,
-              style: const TextStyle(color: Colors.black, fontSize: 16),
-            ),
-            backgroundColor: Colors.red,
-          ),
-        );
+        showAppSnackBar(context, message);
       }
     } catch (e) {
       if (!mounted) return;
       setState(() => _isLoading = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Unable to connect to the server',
-            style: TextStyle(color: Colors.black),
-          ),
-          backgroundColor: Colors.red,
-        ),
-      );
+      showAppSnackBar(context, 'Unable to connect to the server');
     }
   }
 
@@ -142,52 +120,101 @@ class _OtpVerificationPageState extends State<OtpVerificationPage> {
         showAppSnackBar(context, 'New OTP sent to ${widget.email}');
       } else {
         final message = jsonResponse['message'] ?? 'Failed to resend OTP';
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(message, style: const TextStyle(color: Colors.black)),
-            backgroundColor: Colors.red,
-          ),
-        );
+        showAppSnackBar(context, message);
       }
     } catch (e) {
       if (!mounted) return;
       setState(() => _isResending = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Unable to connect to the server',
-            style: TextStyle(color: Colors.black),
-          ),
-          backgroundColor: Colors.red,
-        ),
-      );
+      showAppSnackBar(context, 'Unable to connect to the server');
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final isDark = context.isDark;
+    final accentColor =
+        isDark ? AppColors.gold : Theme.of(context).colorScheme.primary;
 
     return AuthScaffold(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const PreplyLogo(),
-          const SizedBox(height: 32),
-          Text('Verify Your Email ✉️', style: theme.textTheme.headlineMedium),
+          const SizedBox(height: 28),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: accentColor.withOpacity(0.12),
+              border: Border.all(
+                color: accentColor.withOpacity(0.30),
+              ),
+            ),
+            child: Icon(
+              Icons.mark_email_unread_rounded,
+              size: 28,
+              color: accentColor,
+            ),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            'Verify Your Email ✉️',
+            style: TextStyle(
+              color: context.textPrimary,
+              fontSize: 26,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.5,
+            ),
+          ),
           const SizedBox(height: 8),
           Text(
-            'We have sent a 6-digit verification code to:\n${widget.email}',
-            style: theme.textTheme.bodyLarge?.copyWith(height: 1.4),
+            'We have sent a verification code to:',
+            style: TextStyle(
+              color: context.textSecondary,
+              fontSize: 14.5,
+            ),
           ),
-          const SizedBox(height: 28),
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: context.cardBg,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: context.cardBorder),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.email_outlined,
+                  size: 16,
+                  color: accentColor,
+                ),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    widget.email,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: isDark ? AppColors.goldSoft : accentColor,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 26),
           AppTextField(
             controller: otpController,
             label: 'Verification Code',
-            hint: 'Enter 6-digit OTP',
+            hint: 'Enter OTP code',
             icon: Icons.shield_outlined,
             keyboardType: TextInputType.number,
             textInputAction: TextInputAction.done,
+            letterSpacing: 2.0,
+            maxLength: 6,
             onFieldSubmitted: (_) => _verifyOtp(),
           ),
           const SizedBox(height: 24),
@@ -198,18 +225,24 @@ class _OtpVerificationPageState extends State<OtpVerificationPage> {
           ),
           const SizedBox(height: 16),
           Center(
-            child: TextButton(
+            child: TextButton.icon(
+              icon: Icon(
+                Icons.refresh_rounded,
+                size: 16,
+                color: accentColor,
+              ),
               onPressed: _isResending ? null : _resendOtp,
-              child: Text(
+              label: Text(
                 _isResending ? 'Resending OTP...' : 'Resend OTP Code',
                 style: TextStyle(
-                  color: theme.colorScheme.primary,
+                  color: accentColor,
                   fontWeight: FontWeight.w600,
+                  fontSize: 14,
                 ),
               ),
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
           Center(
             child: TextButton(
               onPressed: () {
@@ -218,7 +251,25 @@ class _OtpVerificationPageState extends State<OtpVerificationPage> {
                   MaterialPageRoute(builder: (_) => const LoginPage()),
                 );
               },
-              child: const Text('Back to Login'),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.arrow_back_rounded,
+                    size: 16,
+                    color: context.textSecondary,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    'Back to Login',
+                    style: TextStyle(
+                      color: context.textSecondary,
+                      fontWeight: FontWeight.w500,
+                      fontSize: 14,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ],

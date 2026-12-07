@@ -1,11 +1,37 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import '../../../theme/app_colors.dart';
 
 class DashboardStatsCards extends StatelessWidget {
-  const DashboardStatsCards({super.key});
+  final String resumeScore;
+  final String interviewScore;
+  final int remindersDone;
+  final int totalReminders;
+  final int interviewsDone;
+
+  const DashboardStatsCards({
+    super.key,
+    this.resumeScore = '--',
+    this.interviewScore = '--',
+    this.remindersDone = 0,
+    this.totalReminders = 0,
+    this.interviewsDone = 0,
+  });
 
   @override
   Widget build(BuildContext context) {
+    final resNum = num.tryParse(resumeScore);
+    final resProgress = resNum != null ? (resNum / 100.0).clamp(0.0, 1.0) : 0.0;
+
+    final intNum = num.tryParse(interviewScore);
+    final intProgress = intNum != null ? (intNum / 100.0).clamp(0.0, 1.0) : 0.0;
+
+    final appProgress = totalReminders > 0
+        ? (remindersDone / totalReminders).clamp(0.0, 1.0)
+        : 0.0;
+
+    final intCountProgress = (interviewsDone / 10.0).clamp(0.0, 1.0);
+
     return GridView.count(
       crossAxisCount: 2,
       shrinkWrap: true,
@@ -13,46 +39,61 @@ class DashboardStatsCards extends StatelessWidget {
       crossAxisSpacing: 10,
       mainAxisSpacing: 10,
       childAspectRatio: 1.12,
-      children: const [
+      children: [
+        // 1. Resume Score
         _StatCard(
           title: 'Resume Score',
-          value: '84',
-          suffix: '/100',
-          subtitle: 'Top 15% ATS Match',
+          value: resumeScore != '--' ? resumeScore : '--',
+          suffix: resumeScore != '--' ? '/100' : '',
+          subtitle: resumeScore != '--'
+              ? 'Recent ATS match'
+              : 'No resume analyzed',
           icon: Icons.description_outlined,
-          subtitleIcon: Icons.trending_up_rounded,
-          color: Color(0xFF34D399),
-          progress: 0.84,
+          subtitleIcon: Icons.auto_awesome_rounded,
+          color: const Color(0xFF818CF8),
+          progress: resProgress,
         ),
+
+        // 2. Interview Score
         _StatCard(
           title: 'Interview Score',
-          value: '78%',
-          suffix: 'avg',
-          subtitle: '6 Interview Done',
-          icon: Icons.workspace_premium_outlined,
-          subtitleIcon: Icons.verified_outlined,
-          color: Color(0xFF6095FF),
-          progress: 0.78,
+          value: interviewScore != '--' ? interviewScore : '--',
+          suffix: interviewScore != '--' ? '/100' : '',
+          subtitle: interviewScore != '--'
+              ? 'Recent interview score'
+              : 'No mock interview yet',
+          icon: Icons.mic_none_rounded,
+          subtitleIcon: Icons.verified_rounded,
+          color: const Color(0xFFC084FC),
+          progress: intProgress,
         ),
+
+        // 3. Applications Tracked
         _StatCard(
           title: 'Applications Tracked',
-          value: '12',
-          suffix: 'roles',
-          subtitle: '3 Under Review',
-          icon: Icons.work_outline_rounded,
-          subtitleIcon: Icons.access_time_rounded,
-          color: Color(0xFFFFB547),
-          progress: 0.60,
+          value: '$remindersDone',
+          suffix: totalReminders > 0 ? '/ $totalReminders' : '',
+          subtitle: totalReminders > 0
+              ? '$remindersDone tracked of $totalReminders'
+              : 'No applications tracked',
+          icon: Icons.track_changes_rounded,
+          subtitleIcon: Icons.task_alt_rounded,
+          color: const Color(0xFF34D399),
+          progress: appProgress,
         ),
+
+        // 4. Interviews Done
         _StatCard(
-          title: 'Interviews Scheduled',
-          value: '4',
-          suffix: 'upcoming',
-          subtitle: 'Next in 2 days',
-          icon: Icons.calendar_month_outlined,
-          subtitleIcon: Icons.notifications_active_outlined,
-          color: Color(0xFF34D399),
-          progress: 0.40,
+          title: 'Interviews Done',
+          value: '$interviewsDone',
+          suffix: interviewsDone == 1 ? 'done' : 'done',
+          subtitle: interviewsDone > 0
+              ? '$interviewsDone completed'
+              : '0 sessions done',
+          icon: Icons.verified_outlined,
+          subtitleIcon: Icons.military_tech_rounded,
+          color: const Color(0xFFFBBF24),
+          progress: intCountProgress,
         ),
       ],
     );
@@ -83,26 +124,26 @@ class _StatCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ClipRRect(
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(20),
       child: BackdropFilter(
-        filter: ImageFilter.blur(
-          sigmaX: 15,
-          sigmaY: 15,
-        ),
+        filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
         child: Container(
-          padding: const EdgeInsets.all(13),
+          padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: Colors.white.withOpacity(0.045),
-            borderRadius: BorderRadius.circular(16),
+            color: context.isDark
+                ? context.cardBg
+                : Colors.white.withOpacity(0.20),
+            borderRadius: BorderRadius.circular(20),
             border: Border.all(
-              color: Colors.white.withOpacity(0.08),
-              width: 1,
+              color: context.cardBorder,
+              width: 0.9,
             ),
+            boxShadow: context.cardShadow,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Card title and icon
+              // Title & Icon badge
               Row(
                 children: [
                   Expanded(
@@ -110,25 +151,32 @@ class _StatCard extends StatelessWidget {
                       title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Color(0xFFADB5C8),
-                        fontSize: 12,
+                      style: TextStyle(
+                        color: context.textSecondary,
+                        fontSize: 16,
                         fontWeight: FontWeight.w500,
                       ),
                     ),
                   ),
-                  const SizedBox(width: 4),
-                  Icon(
-                    icon,
-                    color: color,
-                    size: 19,
+                  const SizedBox(width: 6),
+                  Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: color.withOpacity(0.12),
+                    ),
+                    child: Icon(
+                      icon,
+                      color: color,
+                      size: 20,
+                    ),
                   ),
                 ],
               ),
 
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
 
-              // Main value
+              // Main value & Suffix
               Row(
                 crossAxisAlignment: CrossAxisAlignment.baseline,
                 textBaseline: TextBaseline.alphabetic,
@@ -139,61 +187,65 @@ class _StatCard extends StatelessWidget {
                       alignment: Alignment.centerLeft,
                       child: Text(
                         value,
-                        style: const TextStyle(
-                          color: Color(0xFFDCE5F7),
-                          fontSize: 26,
-                          fontWeight: FontWeight.w600,
+                        style: TextStyle(
+                          color: context.textPrimary,
+                          fontSize: 24,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -0.3,
                         ),
                       ),
                     ),
                   ),
-                  const SizedBox(width: 5),
-                  Flexible(
-                    child: Text(
-                      suffix,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Color(0xFF929DB1),
-                        fontSize: 12,
+                  if (suffix.isNotEmpty) ...[
+                    const SizedBox(width: 4),
+                    Flexible(
+                      child: Text(
+                        suffix,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: context.textMuted,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
                     ),
-                  ),
+                  ],
                 ],
               ),
 
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
 
-              // Progress indicator
+              // Progress bar
               ClipRRect(
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(10),
                 child: LinearProgressIndicator(
                   value: progress,
-                  minHeight: 6,
-                  backgroundColor: const Color(0xFF303849),
+                  minHeight: 4,
+                  backgroundColor: context.isDark ? Colors.white.withOpacity(0.08) : Colors.black.withOpacity(0.08),
                   valueColor: AlwaysStoppedAnimation<Color>(color),
                 ),
               ),
 
               const Spacer(),
 
-              // Bottom information
+              // Subtitle
               Row(
                 children: [
                   Icon(
                     subtitleIcon,
-                    color: color,
+                    color: color.withOpacity(0.9),
                     size: 13,
                   ),
                   const SizedBox(width: 5),
                   Expanded(
                     child: Text(
                       subtitle,
-                      maxLines: 2,
+                      maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        color: color,
-                        fontSize: 11.5,
+                        color: color.withOpacity(0.9),
+                        fontSize: 12,
                         fontWeight: FontWeight.w500,
                       ),
                     ),

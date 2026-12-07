@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../theme/app_colors.dart';
 
 class CalendarDayCell extends StatelessWidget {
   final int day;
@@ -43,7 +44,7 @@ class CalendarDayCell extends StatelessWidget {
                 Text(
                   '$day',
                   style: TextStyle(
-                    color: Colors.white,
+                    color: isSelected ? Colors.white : context.textPrimary,
                     fontWeight: isSelected || isToday
                         ? FontWeight.w700
                         : FontWeight.w400,

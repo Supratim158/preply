@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../constants/links.dart';
+import '../../theme/app_colors.dart';
 import '../../utils/app_snackbar.dart';
 import '../../utils/google_auth_service.dart';
 import '../../utils/validators.dart';
@@ -75,15 +76,7 @@ class _LoginPageState extends State<LoginPage> {
 
         if (!isVerified) {
           // If verification is false -> redirect to OTP verification page
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(
-                'Please verify your email to continue',
-                style: TextStyle(color: Colors.black),
-              ),
-              backgroundColor: Colors.orange,
-            ),
-          );
+          showAppSnackBar(context, 'Please verify your email to continue');
 
           Navigator.pushReplacement(
             context,
@@ -113,34 +106,12 @@ class _LoginPageState extends State<LoginPage> {
         }
       } else {
         final message = jsonResponse['message'] ?? 'Invalid email or password';
-
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              message,
-              style: const TextStyle(
-                color: Colors.black,
-                fontSize: 16,
-              ),
-            ),
-            backgroundColor: Colors.red,
-            duration: const Duration(seconds: 3),
-          ),
-        );
+        showAppSnackBar(context, message);
       }
     } catch (error) {
       if (!mounted) return;
       setState(() => _isLoading = false);
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Unable to connect to the server',
-            style: TextStyle(color: Colors.black),
-          ),
-          backgroundColor: Colors.red,
-        ),
-      );
+      showAppSnackBar(context, 'Unable to connect to the server');
     }
   }
 
@@ -160,14 +131,9 @@ class _LoginPageState extends State<LoginPage> {
         final String userEmail = result['email'] ?? emailController.text.trim();
 
         if (!isVerified) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(
-                'Please verify your email with the OTP sent',
-                style: TextStyle(color: Colors.white),
-              ),
-              backgroundColor: Colors.orange,
-            ),
+          showAppSnackBar(
+            context,
+            'Please verify your email with the OTP sent',
           );
 
           Navigator.pushReplacement(
@@ -207,15 +173,7 @@ class _LoginPageState extends State<LoginPage> {
         errorMsg = 'Google Sign-in requires SHA-1 in Google Console.';
       }
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Google Sign-in: $errorMsg',
-            style: const TextStyle(color: Colors.white),
-          ),
-          backgroundColor: Colors.red,
-        ),
-      );
+      showAppSnackBar(context, 'Google Sign-in: $errorMsg');
     }
   }
 
@@ -228,21 +186,34 @@ class _LoginPageState extends State<LoginPage> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final isDark = context.isDark;
+    final accentColor = isDark ? AppColors.gold : Theme.of(context).colorScheme.primary;
 
     return AuthScaffold(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const PreplyLogo(),
-          const SizedBox(height: 32),
-          Text('Welcome Back 👋', style: theme.textTheme.headlineMedium),
+          const SizedBox(height: 28),
+          Text(
+            'Welcome Back 👋',
+            style: TextStyle(
+              color: context.textPrimary,
+              fontSize: 26,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.5,
+            ),
+          ),
           const SizedBox(height: 8),
           Text(
             'Login to continue your career journey with Preply.',
-            style: theme.textTheme.bodyLarge,
+            style: TextStyle(
+              color: context.textSecondary,
+              fontSize: 14.5,
+              height: 1.45,
+            ),
           ),
-          const SizedBox(height: 28),
+          const SizedBox(height: 26),
           Form(
             key: _formKey,
             child: Column(
@@ -275,7 +246,18 @@ class _LoginPageState extends State<LoginPage> {
             child: TextButton(
               onPressed: () =>
                   showAppSnackBar(context, 'Password reset coming soon'),
-              child: const Text('Forgot Password?'),
+              style: TextButton.styleFrom(
+                foregroundColor: accentColor,
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+              ),
+              child: Text(
+                'Forgot Password?',
+                style: TextStyle(
+                  color: accentColor,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 13,
+                ),
+              ),
             ),
           ),
           const SizedBox(height: 8),
@@ -284,9 +266,9 @@ class _LoginPageState extends State<LoginPage> {
             isLoading: _isLoading,
             onPressed: loginUser,
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 22),
           const OrDivider(),
-          const SizedBox(height: 24),
+          const SizedBox(height: 22),
           GoogleButton(
             text: _isGoogleLoading ? 'Connecting...' : 'Continue with Google',
             onPressed: _isGoogleLoading ? null : _handleGoogleSignIn,
@@ -299,14 +281,28 @@ class _LoginPageState extends State<LoginPage> {
               children: [
                 Text(
                   "Don't have an account?",
-                  style: theme.textTheme.bodyMedium,
+                  style: TextStyle(
+                    color: context.textSecondary,
+                    fontSize: 14,
+                  ),
                 ),
                 TextButton(
                   onPressed: () => AppTransitions.pushReplacement(
                     context,
                     const RegisterPage(),
                   ),
-                  child: const Text('Create Account'),
+                  style: TextButton.styleFrom(
+                    foregroundColor: accentColor,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                  ),
+                  child: Text(
+                    'Create Account',
+                    style: TextStyle(
+                      color: accentColor,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ),
               ],
             ),

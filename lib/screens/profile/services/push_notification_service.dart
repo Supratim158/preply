@@ -119,6 +119,10 @@ class PushNotificationService {
 
       if (notification == null) return;
 
+      final prefs = await SharedPreferences.getInstance();
+      final enabled = prefs.getBool('push_notifications_enabled') ?? true;
+      if (!enabled) return;
+
       // Track in the in-app notification system for the badge & bottom sheet
       await InAppNotificationService.addNotification(
         title: notification.title ?? 'Preply Reminder',
@@ -208,5 +212,16 @@ class PushNotificationService {
     }
 
     debugPrint('FCM token registered successfully');
+  }
+
+  /// Cancel all active notifications and delete FCM registration token
+  static Future<void> disableNotifications() async {
+    try {
+      await _messaging.deleteToken();
+      await _localNotifications.cancelAll();
+      debugPrint('Push notifications successfully disabled');
+    } catch (e) {
+      debugPrint('Error disabling push notifications: $e');
+    }
   }
 }

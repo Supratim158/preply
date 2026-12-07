@@ -1,13 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:preply/screens/reminders/components/reminder_skeleton.dart';
+import 'package:preply/theme/app_colors.dart';
+import 'package:preply/widgets/glass_floating_button.dart';
 
 import '../../utils/app_snackbar.dart';
 import '../../widgets/animated_page_transition.dart';
 import 'components/add_reminder_screen.dart';
 import 'components/date_helpers.dart';
+import 'components/empty_reminders.dart';
 import 'components/month_calendar.dart';
 import 'components/reminder.dart';
 import 'components/reminder_header.dart';
 import 'components/reminder_tile.dart';
+import 'reminder_history_page.dart';
 import 'services/reminder_service.dart';
 
 class ReminderScreen extends StatefulWidget {
@@ -22,6 +27,12 @@ class _ReminderScreenState extends State<ReminderScreen> {
   DateTime _selectedDate = DateTime.now();
   bool _calendarOpen = false;
   bool _isLoading = true;
+
+  // Selected date filter state
+  bool _isDateSelected = false;
+  bool _isLoadingDateReminders = false;
+  List<Reminder> _selectedDateReminders = [];
+  String? _dateFetchMessage;
 
   @override
   void initState() {
@@ -49,6 +60,54 @@ class _ReminderScreenState extends State<ReminderScreen> {
     }
   }
 
+  Future<void> _fetchRemindersForDate(DateTime date) async {
+    setState(() {
+      _isLoadingDateReminders = true;
+      _dateFetchMessage = null;
+    });
+
+    try {
+      final result = await ReminderService.getRemindersByDate(date);
+      if (!mounted) return;
+      setState(() {
+        _selectedDateReminders = result.reminders;
+        _dateFetchMessage = result.message;
+        _isLoadingDateReminders = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _selectedDateReminders = [];
+        _dateFetchMessage = 'No reminder';
+        _isLoadingDateReminders = false;
+      });
+      showAppSnackBar(
+        context,
+        'Failed to load reminders: ${e.toString().replaceAll('Exception: ', '')}',
+      );
+    }
+  }
+
+  void _onDateSelected(DateTime date) {
+    setState(() {
+      _selectedDate = date;
+      _isDateSelected = true;
+      _calendarOpen = false;
+    });
+    _fetchRemindersForDate(date);
+  }
+
+  Future<void> _onRefresh() async {
+    if (_isDateSelected) {
+      await Future.wait([
+        _fetchRemindersForDate(_selectedDate),
+        _fetchReminders(),
+      ]);
+    } else {
+      await _fetchReminders();
+    }
+  }
+
   List<Reminder> get _todayReminders {
     final now = DateTime.now();
     return _reminders.where((r) => isSameDay(r.dateTime, now)).toList()
@@ -57,7 +116,17 @@ class _ReminderScreenState extends State<ReminderScreen> {
 
   List<Reminder> get _upcomingReminders {
     final now = DateTime.now();
-    return _reminders.where((r) => !isSameDay(r.dateTime, now)).toList()
+    final today = DateTime(now.year, now.month, now.day);
+    return _reminders
+        .where((r) {
+          final reminderDate = DateTime(
+            r.dateTime.year,
+            r.dateTime.month,
+            r.dateTime.day,
+          );
+          return reminderDate.isAfter(today);
+        })
+        .toList()
       ..sort((a, b) => a.dateTime.compareTo(b.dateTime));
   }
 
@@ -77,9 +146,17 @@ class _ReminderScreenState extends State<ReminderScreen> {
     if (result != null) {
       setState(() {
         _reminders.add(result);
-        _selectedDate = result.dateTime;
+        if (_isDateSelected && isSameDay(result.dateTime, _selectedDate)) {
+          _selectedDateReminders.add(result);
+          _selectedDateReminders.sort(
+            (a, b) => a.dateTime.compareTo(b.dateTime),
+          );
+        }
       });
       _fetchReminders();
+      if (_isDateSelected) {
+        _fetchRemindersForDate(_selectedDate);
+      }
     }
   }
 
@@ -92,6 +169,10 @@ class _ReminderScreenState extends State<ReminderScreen> {
       if (i != -1) {
         _reminders[i] = r.copyWith(isDone: true, status: 'done');
       }
+      final si = _selectedDateReminders.indexWhere((e) => e.id == r.id);
+      if (si != -1) {
+        _selectedDateReminders[si] = r.copyWith(isDone: true, status: 'done');
+      }
     });
 
     try {
@@ -102,6 +183,10 @@ class _ReminderScreenState extends State<ReminderScreen> {
         if (i != -1) {
           _reminders[i] = updated;
         }
+        final si = _selectedDateReminders.indexWhere((e) => e.id == r.id);
+        if (si != -1) {
+          _selectedDateReminders[si] = updated;
+        }
       });
     } catch (e) {
       if (!mounted) return;
@@ -110,6 +195,10 @@ class _ReminderScreenState extends State<ReminderScreen> {
         final i = _reminders.indexWhere((e) => e.id == r.id);
         if (i != -1) {
           _reminders[i] = r;
+        }
+        final si = _selectedDateReminders.indexWhere((e) => e.id == r.id);
+        if (si != -1) {
+          _selectedDateReminders[si] = r;
         }
       });
       showAppSnackBar(
@@ -121,10 +210,13 @@ class _ReminderScreenState extends State<ReminderScreen> {
 
   Future<void> _delete(Reminder r) async {
     final index = _reminders.indexWhere((e) => e.id == r.id);
-    if (index == -1) return;
+    final selectedIndex =
+        _selectedDateReminders.indexWhere((e) => e.id == r.id);
+    if (index == -1 && selectedIndex == -1) return;
 
     setState(() {
-      _reminders.removeAt(index);
+      if (index != -1) _reminders.removeAt(index);
+      if (selectedIndex != -1) _selectedDateReminders.removeAt(selectedIndex);
     });
 
     try {
@@ -132,7 +224,10 @@ class _ReminderScreenState extends State<ReminderScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _reminders.insert(index, r);
+        if (index != -1) _reminders.insert(index, r);
+        if (selectedIndex != -1) {
+          _selectedDateReminders.insert(selectedIndex, r);
+        }
       });
       showAppSnackBar(
         context,
@@ -153,13 +248,17 @@ class _ReminderScreenState extends State<ReminderScreen> {
         children: [
           Icon(icon, size: 18, color: accentColor),
           const SizedBox(width: 8),
-          Text(
-            title,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 17,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.3,
+          Expanded(
+            child: Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: context.textPrimary,
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.3,
+              ),
             ),
           ),
           const SizedBox(width: 8),
@@ -192,17 +291,19 @@ class _ReminderScreenState extends State<ReminderScreen> {
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.04),
+        color: context.cardBg,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.white10),
+        border: Border.all(color: context.cardBorder),
       ),
       child: Row(
         children: [
-          Icon(icon, size: 18, color: Colors.white38),
+          Icon(icon, size: 18, color: context.textMuted),
           const SizedBox(width: 10),
-          Text(
-            message,
-            style: const TextStyle(color: Colors.white38, fontSize: 13),
+          Expanded(
+            child: Text(
+              message,
+              style: TextStyle(color: context.textSecondary, fontSize: 13),
+            ),
           ),
         ],
       ),
@@ -218,18 +319,18 @@ class _ReminderScreenState extends State<ReminderScreen> {
       backgroundColor: Colors.transparent,
       floatingActionButton: Padding(
         padding: const EdgeInsets.only(bottom: 90),
-        child: FloatingActionButton(
-          backgroundColor: const Color(0xFF4C8DF6),
-          foregroundColor: Colors.white,
+        child: GlassFloatingButton(
+          type: FloatingButtonType.icon,
+          icon: Icons.add_alarm_rounded,
+          iconColor: Colors.white,
           onPressed: _openAddScreen,
-          child: const Icon(Icons.add),
         ),
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
       body: RefreshIndicator(
         color: const Color(0xFF4C8DF6),
-        backgroundColor: const Color(0xFF1E2230),
-        onRefresh: _fetchReminders,
+        backgroundColor: context.refreshBg,
+        onRefresh: _onRefresh,
         child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
@@ -245,12 +346,22 @@ class _ReminderScreenState extends State<ReminderScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     ReminderHeader(
-                      selectedDate: _selectedDate,
+                      selectedDate:
+                          _isDateSelected ? _selectedDate : DateTime.now(),
                       isExpanded: _calendarOpen,
                       onToggle: () {
                         setState(() {
                           _calendarOpen = !_calendarOpen;
                         });
+                      },
+                      onHistoryTap: () {
+                        Navigator.of(context)
+                            .push(
+                              MaterialPageRoute(
+                                builder: (_) => const ReminderHistoryPage(),
+                              ),
+                            )
+                            .then((_) => _onRefresh());
                       },
                     ),
                     AnimatedSize(
@@ -261,17 +372,12 @@ class _ReminderScreenState extends State<ReminderScreen> {
                           ? MonthCalendar(
                               selectedDate: _selectedDate,
                               hasReminderOn: _hasReminderOn,
-                              onDateSelected: (date) {
-                                setState(() {
-                                  _selectedDate = date;
-                                  _calendarOpen = false;
-                                });
-                              },
+                              onDateSelected: _onDateSelected,
                             )
                           : const SizedBox.shrink(),
                     ),
-                    const Divider(
-                      color: Colors.white12,
+                    Divider(
+                      color: context.dividerColor,
                       height: 17,
                     ),
                   ],
@@ -279,84 +385,211 @@ class _ReminderScreenState extends State<ReminderScreen> {
               ),
             ),
 
-            if (_isLoading && _reminders.isEmpty)
-              const SliverToBoxAdapter(
+            // If a specific date is selected from calendar:
+            if (_isDateSelected) ...[
+              // Filter status pill bar with clear button
+              SliverToBoxAdapter(
                 child: Padding(
-                  padding: EdgeInsets.symmetric(vertical: 40),
-                  child: Center(
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2.5,
-                      color: Color(0xFF4C8DF6),
+                  padding: const EdgeInsets.fromLTRB(20, 2, 20, 8),
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF4C8DF6).withOpacity(0.14),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: const Color(0xFF4C8DF6).withOpacity(0.35),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.calendar_month_rounded,
+                              size: 14,
+                              color: Color(0xFF4C8DF6),
+                            ),
+                            const SizedBox(width: 5),
+                            Text(
+                              '${_selectedDate.day} ${kMonths[_selectedDate.month - 1]} ${_selectedDate.year}',
+                              style: TextStyle(
+                                color: context.isDark
+                                    ? const Color(0xFF93C5FD)
+                                    : const Color(0xFF1D4ED8),
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const Spacer(),
+                      InkWell(
+                        onTap: () {
+                          setState(() {
+                            _isDateSelected = false;
+                            _selectedDate = DateTime.now();
+                          });
+                        },
+                        borderRadius: BorderRadius.circular(12),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.close_rounded,
+                                size: 15,
+                                color: context.textMuted,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                'Show All',
+                                style: TextStyle(
+                                  color: context.textSecondary,
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+
+              if (_isLoadingDateReminders)
+                const SliverToBoxAdapter(
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 17, vertical: 8),
+                    child: Column(
+                      children: [
+                        ReminderSkeleton(),
+                        SizedBox(height: 16),
+                        ReminderSkeleton(),
+                      ],
                     ),
                   ),
-                ),
-              )
-            else ...[
-              // Section 1: Today's Reminders
-              SliverToBoxAdapter(
-                child: _buildSectionHeader(
-                  title: "Today's Reminders",
-                  icon: Icons.today_rounded,
-                  count: todayItems.length,
-                  accentColor: const Color(0xFF4C8DF6),
-                ),
-              ),
-              if (todayItems.isEmpty)
+                )
+              else if (_selectedDateReminders.isEmpty)
                 SliverToBoxAdapter(
-                  child: _buildEmptySectionCard(
-                    message: 'No reminders scheduled for today',
-                    icon: Icons.check_circle_outline_rounded,
+                  child: EmptyReminders(
+                    message: _dateFetchMessage,
                   ),
                 )
-              else
+              else ...[
+                SliverToBoxAdapter(
+                  child: _buildSectionHeader(
+                    title: isSameDay(_selectedDate, DateTime.now())
+                        ? "Today's Reminders"
+                        : 'Reminders on ${_selectedDate.day} ${kMonths[_selectedDate.month - 1]}',
+                    icon: Icons.event_available_rounded,
+                    count: _selectedDateReminders.length,
+                    accentColor: const Color(0xFF4C8DF6),
+                  ),
+                ),
                 SliverList(
                   delegate: SliverChildBuilderDelegate(
                     (context, index) {
-                      final reminder = todayItems[index];
+                      final reminder = _selectedDateReminders[index];
                       return ReminderTile(
                         reminder: reminder,
                         onToggleDone: () => _toggleDone(reminder),
                         onDelete: () => _delete(reminder),
                       );
                     },
-                    childCount: todayItems.length,
+                    childCount: _selectedDateReminders.length,
                   ),
                 ),
-
-              const SliverToBoxAdapter(
-                child: SizedBox(height: 16),
-              ),
-
-              // Section 2: Upcoming Reminders
-              SliverToBoxAdapter(
-                child: _buildSectionHeader(
-                  title: 'Upcoming Reminders',
-                  icon: Icons.upcoming_rounded,
-                  count: upcomingItems.length,
-                  accentColor: const Color(0xFFA78BFA),
-                ),
-              ),
-              if (upcomingItems.isEmpty)
-                SliverToBoxAdapter(
-                  child: _buildEmptySectionCard(
-                    message: 'No upcoming reminders',
-                    icon: Icons.event_available_outlined,
+              ],
+            ] else ...[
+              // Default state: Today's Reminders & Upcoming Reminders
+              if (_isLoading && _reminders.isEmpty)
+                const SliverToBoxAdapter(
+                  child: Column(
+                    children: [
+                      ReminderSkeleton(),
+                      SizedBox(height: 20),
+                      ReminderSkeleton(),
+                    ],
                   ),
                 )
-              else
-                SliverList(
-                  delegate: SliverChildBuilderDelegate(
-                    (context, index) {
-                      final reminder = upcomingItems[index];
-                      return ReminderTile(
-                        reminder: reminder,
-                        onToggleDone: () => _toggleDone(reminder),
-                        onDelete: () => _delete(reminder),
-                      );
-                    },
-                    childCount: upcomingItems.length,
+              else ...[
+                // Section 1: Today's Reminders
+                SliverToBoxAdapter(
+                  child: _buildSectionHeader(
+                    title: "Today's Reminders",
+                    icon: Icons.today_rounded,
+                    count: todayItems.length,
+                    accentColor: const Color(0xFF4C8DF6),
                   ),
                 ),
+                if (todayItems.isEmpty)
+                  SliverToBoxAdapter(
+                    child: _buildEmptySectionCard(
+                      message: 'No reminders scheduled for today',
+                      icon: Icons.check_circle_outline_rounded,
+                    ),
+                  )
+                else
+                  SliverList(
+                    delegate: SliverChildBuilderDelegate(
+                      (context, index) {
+                        final reminder = todayItems[index];
+                        return ReminderTile(
+                          reminder: reminder,
+                          onToggleDone: () => _toggleDone(reminder),
+                          onDelete: () => _delete(reminder),
+                        );
+                      },
+                      childCount: todayItems.length,
+                    ),
+                  ),
+
+                const SliverToBoxAdapter(
+                  child: SizedBox(height: 16),
+                ),
+
+                // Section 2: Upcoming Reminders
+                SliverToBoxAdapter(
+                  child: _buildSectionHeader(
+                    title: 'Upcoming Reminders',
+                    icon: Icons.upcoming_rounded,
+                    count: upcomingItems.length,
+                    accentColor: const Color(0xFFA78BFA),
+                  ),
+                ),
+                if (upcomingItems.isEmpty)
+                  SliverToBoxAdapter(
+                    child: _buildEmptySectionCard(
+                      message: 'No upcoming reminders',
+                      icon: Icons.event_available_outlined,
+                    ),
+                  )
+                else
+                  SliverList(
+                    delegate: SliverChildBuilderDelegate(
+                      (context, index) {
+                        final reminder = upcomingItems[index];
+                        return ReminderTile(
+                          reminder: reminder,
+                          onToggleDone: () => _toggleDone(reminder),
+                          onDelete: () => _delete(reminder),
+                        );
+                      },
+                      childCount: upcomingItems.length,
+                    ),
+                  ),
+              ],
             ],
 
             // Bottom spacing for FAB

@@ -1,5 +1,6 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:preply/theme/app_colors.dart';
 
 class UpcomingReminders extends StatelessWidget {
   final String title;
@@ -19,7 +20,8 @@ class UpcomingReminders extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const accent = Color(0xFF8CB7FF);
+    final isDark = context.isDark;
+    final accent = isDark ? const Color(0xFFFFF3B0) : const Color(0xFF6C4DFF);
 
     return ClipRRect(
       borderRadius: BorderRadius.circular(16),
@@ -37,12 +39,21 @@ class UpcomingReminders extends StatelessWidget {
               width: double.infinity,
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.055),
+                color: context.cardBg,
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
-                  color: Colors.white.withOpacity(0.14),
-                  width: 1,
+                  color: context.cardBorder,
+                  width: 0.9,
                 ),
+                boxShadow: isDark
+                    ? null
+                    : [
+                        BoxShadow(
+                          color: const Color(0xFF64748B).withOpacity(0.06),
+                          blurRadius: 14,
+                          offset: const Offset(0, 3),
+                        ),
+                      ],
               ),
               child: Row(
                 children: [
@@ -51,10 +62,10 @@ class UpcomingReminders extends StatelessWidget {
                     width: 50,
                     height: 50,
                     decoration: BoxDecoration(
-                      color: const Color(0xFF182441),
+                      color: accent.withOpacity(isDark ? 0.08 : 0.12),
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
-                        color: accent.withOpacity(0.12),
+                        color: accent.withOpacity(isDark ? 0.15 : 0.25),
                       ),
                     ),
                     child: Icon(
@@ -75,22 +86,22 @@ class UpcomingReminders extends StatelessWidget {
                           title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Color(0xFFE6ECF7),
-                            fontSize: 16,
+                          style: TextStyle(
+                            color: context.textPrimary,
+                            fontSize: 15.5,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
 
-                        const SizedBox(height: 5),
+                        const SizedBox(height: 4),
 
                         Text(
                           description,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Color(0xFF94A3B8),
-                            fontSize: 13,
+                          style: TextStyle(
+                            color: context.textSecondary,
+                            fontSize: 12.5,
                             height: 1.4,
                           ),
                         ),
@@ -107,21 +118,26 @@ class UpcomingReminders extends StatelessWidget {
                       vertical: 7,
                     ),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF45191F),
-                      borderRadius: BorderRadius.circular(7),
+                      color: isDark
+                          ? const Color(0xFF45191F)
+                          : const Color(0xFFFEE2E2),
+                      borderRadius: BorderRadius.circular(8),
                       border: Border.all(
-                        color: const Color(0xFF7F252D)
-                            .withOpacity(0.7),
+                        color: isDark
+                            ? const Color(0xFF7F252D).withOpacity(0.7)
+                            : const Color(0xFFFCA5A5),
                       ),
                     ),
                     child: Text(
                       reminderTime,
                       maxLines: 2,
                       textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: Color(0xFFFFA0A5),
+                      style: TextStyle(
+                        color: isDark
+                            ? const Color(0xFFFFA0A5)
+                            : const Color(0xFFDC2626),
                         fontSize: 11,
-                        fontWeight: FontWeight.w500,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),

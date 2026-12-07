@@ -1,14 +1,13 @@
 // File: lib/widgets/onboarding_layout.dart
 import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
+import 'animated_bg.dart';
 import 'onboarding_illustration.dart';
 import 'onboarding_indicator.dart';
-import 'preply_logo.dart';
 
-/// Shared layout for all three onboarding pages.
+/// Shared layout for all three onboarding pages with AnimatedBackground.
 class OnboardingLayout extends StatelessWidget {
   const OnboardingLayout({
     super.key,
@@ -33,22 +32,23 @@ class OnboardingLayout extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final isDark = context.isDark;
+    final accentColor =
+        isDark ? AppColors.gold : Theme.of(context).colorScheme.primary;
 
     return Scaffold(
-      body: Container(
-        decoration: BoxDecoration(
-          gradient: AppColors.backgroundGradient(theme.brightness),
-        ),
+      backgroundColor: Colors.transparent,
+      body: AnimatedBackground(
         child: SafeArea(
           child: LayoutBuilder(
             builder: (context, constraints) {
               final illustrationSize = math
-                  .min(constraints.maxWidth * 0.78, constraints.maxHeight * 0.42)
-                  .clamp(180.0, 380.0)
+                  .min(constraints.maxWidth * 0.78, constraints.maxHeight * 0.40)
+                  .clamp(180.0, 360.0)
                   .toDouble();
 
               return SingleChildScrollView(
+                physics: const BouncingScrollPhysics(),
                 child: ConstrainedBox(
                   constraints: BoxConstraints(minHeight: constraints.maxHeight),
                   child: IntrinsicHeight(
@@ -68,11 +68,52 @@ class OnboardingLayout extends StatelessWidget {
                                   mainAxisAlignment:
                                       MainAxisAlignment.spaceBetween,
                                   children: [
-                                    const PreplyLogo(),
+                                    // Logo with no background box
+                                    Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Image.asset(
+                                          'assets/images/logo.png',
+                                          width: 36,
+                                          height: 36,
+                                          fit: BoxFit.contain,
+                                          errorBuilder: (_, __, ___) =>
+                                              const Icon(
+                                            Icons.auto_awesome_rounded,
+                                            size: 30,
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 10),
+                                        Text(
+                                          'P R Ξ P L Y',
+                                          style: TextStyle(
+                                            color: context.textPrimary,
+                                            fontSize: 20,
+                                            fontWeight: FontWeight.w800,
+                                            letterSpacing: 1.0,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                     if (onSkip != null)
                                       TextButton(
                                         onPressed: onSkip,
-                                        child: const Text('Skip'),
+                                        style: TextButton.styleFrom(
+                                          foregroundColor: accentColor,
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 14,
+                                            vertical: 8,
+                                          ),
+                                        ),
+                                        child: Text(
+                                          'Skip',
+                                          style: TextStyle(
+                                            color: accentColor,
+                                            fontWeight: FontWeight.w600,
+                                            fontSize: 14,
+                                          ),
+                                        ),
                                       ),
                                   ],
                                 ),
@@ -100,13 +141,22 @@ class OnboardingLayout extends StatelessWidget {
                                     Text(
                                       title,
                                       textAlign: TextAlign.center,
-                                      style: theme.textTheme.headlineMedium,
+                                      style: TextStyle(
+                                        color: context.textPrimary,
+                                        fontSize: 26,
+                                        fontWeight: FontWeight.w800,
+                                        letterSpacing: -0.5,
+                                      ),
                                     ),
                                     const SizedBox(height: 12),
                                     Text(
                                       description,
                                       textAlign: TextAlign.center,
-                                      style: theme.textTheme.bodyLarge,
+                                      style: TextStyle(
+                                        color: context.textSecondary,
+                                        fontSize: 15,
+                                        height: 1.5,
+                                      ),
                                     ),
                                   ],
                                 ),

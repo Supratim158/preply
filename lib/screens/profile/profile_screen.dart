@@ -1,10 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:preply/screens/profile/components/profile_card.dart';
+import 'package:preply/screens/profile/components/profile_card_skeleton.dart';
 import 'package:preply/screens/profile/components/profile_dashboard_cards.dart';
 import 'package:preply/screens/profile/services/cloudinary_service.dart';
 import 'package:preply/screens/profile/services/profile_service.dart';
+import 'package:preply/screens/reminders/components/reminder.dart';
+import 'package:preply/screens/reminders/services/reminder_service.dart';
+import 'package:preply/services/ats_service.dart';
+import 'package:preply/services/interview_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../theme/app_colors.dart';
 import '../../utils/app_snackbar.dart';
 import '../../utils/google_auth_service.dart';
 import '../auth/login_page.dart';
@@ -17,7 +23,6 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  bool _isLoggingOut = false;
   bool _isLoading = true;
 
   String _name = '';
@@ -26,6 +31,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
   List<Map<String, dynamic>> _education = [];
   List<Map<String, dynamic>> _experience = [];
   List<String> _skills = [];
+
+  // Metrics matching YourProgressCard
+  String _resumeScore = '--';
+  String _interviewScore = '--';
+  int _remindersDone = 0;
+  int _totalReminders = 0;
+  int _interviewsDone = 0;
 
   @override
   void initState() {
@@ -36,10 +48,74 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Future<void> _loadProfile() async {
     setState(() => _isLoading = true);
     try {
-      final user = await ProfileService.getProfile();
+      final userFuture = ProfileService.getProfile();
+      final atsFuture =
+          AtsService.getLatestScore().catchError((_) => <String, dynamic>{});
+      final interviewHistoryFuture = InterviewService.getInterviewHistory()
+          .catchError((_) => <Map<String, dynamic>>[]);
+      final insightsFuture = InterviewService.getAiInsights()
+          .catchError((_) => <String, dynamic>{});
+      final remindersFuture =
+          ReminderService.getAllReminders().catchError((_) => <Reminder>[]);
+
+      final results = await Future.wait([
+        userFuture,
+        atsFuture,
+        interviewHistoryFuture,
+        insightsFuture,
+        remindersFuture,
+      ]);
+
+      final user = results[0] as Map<String, dynamic>;
+      final atsData = results[1] as Map<String, dynamic>;
+      final history = results[2] as List<Map<String, dynamic>>;
+      final insights = results[3] as Map<String, dynamic>;
+      final reminders = results[4] as List<Reminder>;
+
+      // 1. Resume Score
+      String resumeScore = '--';
+      final scoreVal = atsData['atsScore'] ?? atsData['score'];
+      if (scoreVal != null) {
+        resumeScore = scoreVal.toString();
+      }
+
+      // 2. Interview Score & Completed Count
+      final completed =
+          history.where((i) => i['status'] == 'completed').toList();
+      int interviewsDone = completed.length;
+      String interviewScore = '--';
+      if (completed.isNotEmpty) {
+        final recent = completed.first;
+        final report = recent['finalReport'];
+        final score = report is Map ? report['overallScore'] : null;
+        if (score != null) {
+          interviewScore = score.toString();
+        }
+      }
+
+      // Fallback to AI insights if history was empty or pending
+      if (interviewsDone == 0 && insights['totalInterviews'] != null) {
+        interviewsDone = (insights['totalInterviews'] as num).toInt();
+      }
+      if (interviewScore == '--' &&
+          insights['recentScore'] != null &&
+          (insights['recentScore'] as num) > 0) {
+        interviewScore = (insights['recentScore'] as num).round().toString();
+      }
+
+      // 3. Reminders / Applications Tracked
+      final remindersDone =
+          reminders.where((r) => r.isDone || r.status == 'done').length;
+      final totalReminders = reminders.length;
+
       if (!mounted) return;
       setState(() {
         _applyUserData(user);
+        _resumeScore = resumeScore;
+        _interviewScore = interviewScore;
+        _remindersDone = remindersDone;
+        _totalReminders = totalReminders;
+        _interviewsDone = interviewsDone;
         _isLoading = false;
       });
     } catch (e) {
@@ -146,70 +222,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
-  Future<void> _logout() async {
-    final bool? confirm = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xff0A2550),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text(
-          'Log Out',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-        ),
-        content: const Text(
-          'Are you sure you want to log out of your Preply account?',
-          style: TextStyle(color: Colors.white70),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child:
-                const Text('Cancel', style: TextStyle(color: Colors.white60)),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.redAccent,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12)),
-            ),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Logout'),
-          ),
-        ],
-      ),
-    );
-
-    if (confirm != true) return;
-
-    setState(() => _isLoggingOut = true);
-
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.remove('token');
-      await GoogleAuthService.signOut();
-
-      if (!mounted) return;
-
-      showAppSnackBar(context, 'Logged out successfully 👋');
-
-      Navigator.pushAndRemoveUntil(
-        context,
-        MaterialPageRoute(builder: (_) => const LoginPage()),
-        (route) => false,
-      );
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _isLoggingOut = false);
-      showAppSnackBar(context, 'Error logging out: $e');
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     return RefreshIndicator(
       color: Colors.deepPurpleAccent,
-      backgroundColor: const Color(0xff0A2550),
+      backgroundColor: context.refreshBg,
       onRefresh: _loadProfile,
       child: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
@@ -225,14 +242,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               child: Column(
                 children: [
                   if (_isLoading)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 40),
-                      child: Center(
-                        child: CircularProgressIndicator(
-                          color: Colors.deepPurpleAccent,
-                        ),
-                      ),
-                    )
+                    const ProfileCardSkeleton()
                   else
                     ProfileCard(
                       name: _name,
@@ -245,40 +255,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       onDelete: _handleDeleteProfile,
                     ),
                   const SizedBox(height: 15),
-                  const DashboardStatsCards(),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 54,
-                    child: OutlinedButton.icon(
-                      onPressed: _isLoggingOut ? null : _logout,
-                      style: OutlinedButton.styleFrom(
-                        side: const BorderSide(
-                            color: Colors.redAccent, width: 1.5),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        backgroundColor: Colors.redAccent.withOpacity(0.1),
-                      ),
-                      icon: _isLoggingOut
-                          ? const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.redAccent,
-                              ),
-                            )
-                          : const Icon(Icons.logout_rounded,
-                              color: Colors.redAccent),
-                      label: Text(
-                        _isLoggingOut ? 'Logging out...' : 'Log Out',
-                        style: const TextStyle(
-                          color: Colors.redAccent,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
+                  DashboardStatsCards(
+                    resumeScore: _resumeScore,
+                    interviewScore: _interviewScore,
+                    remindersDone: _remindersDone,
+                    totalReminders: _totalReminders,
+                    interviewsDone: _interviewsDone,
                   ),
                 ],
               ),

@@ -11,7 +11,7 @@ class OnboardingPage2 extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    void goToPage3() => AppTransitions.push(
+    void goToPage3() => AppTransitions.pushReplacement(
           context,
           const OnboardingPage3(previousIndex: 1),
         );

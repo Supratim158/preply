@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../theme/app_colors.dart';
 
 import 'date_helpers.dart';
 
@@ -8,12 +9,14 @@ class ReminderHeader extends StatelessWidget {
   final DateTime selectedDate;
   final bool isExpanded;
   final VoidCallback onToggle;
+  final VoidCallback? onHistoryTap;
 
   const ReminderHeader({
     super.key,
     required this.selectedDate,
     required this.isExpanded,
     required this.onToggle,
+    this.onHistoryTap,
   });
 
   @override
@@ -33,8 +36,8 @@ class ReminderHeader extends StatelessWidget {
                 children: [
                   Text(
                     isToday ? 'Today' : kWeekdays[selectedDate.weekday - 1],
-                    style: const TextStyle(
-                      color: Colors.white,
+                    style: TextStyle(
+                      color: context.textPrimary,
                       fontSize: 28,
                       fontWeight: FontWeight.w600,
                     ),
@@ -42,17 +45,29 @@ class ReminderHeader extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     '${selectedDate.day} ${kMonths[selectedDate.month - 1]} ${selectedDate.year}',
-                    style: const TextStyle(color: Colors.white70, fontSize: 14),
+                    style: TextStyle(color: context.textSecondary, fontSize: 14),
                   ),
                 ],
               ),
             ),
+            if (onHistoryTap != null) ...[
+              IconButton(
+                icon: Icon(
+                  Icons.history_rounded,
+                  color: context.textPrimary,
+                  size: 26,
+                ),
+                tooltip: 'Reminders History',
+                onPressed: onHistoryTap,
+              ),
+              const SizedBox(width: 4),
+            ],
             AnimatedRotation(
               turns: isExpanded ? 0.5 : 0,
               duration: const Duration(milliseconds: 250),
-              child: const Icon(
+              child: Icon(
                 Icons.arrow_drop_down,
-                color: Colors.white,
+                color: context.textPrimary,
                 size: 36,
               ),
             ),

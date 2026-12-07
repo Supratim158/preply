@@ -2,64 +2,48 @@ import 'dart:ui';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:preply/services/interview_service.dart';
+import 'package:preply/theme/app_colors.dart';
 
-/// Represents the user's already-saved resume.
-class InterviewResumeOption {
-  final String id;
+import 'interview_question_page.dart';
+
+/// Experience level shown in the dropdown.
+enum ExperienceLevel {
+  fresher('Fresher', '0–1 yr'),
+  intermediate('Intermediate', '2–5 yrs'),
+  senior('Senior', '5+ yrs');
+
   final String title;
-  final String? subtitle;
+  final String range;
 
-  const InterviewResumeOption({
-    required this.id,
-    required this.title,
-    this.subtitle,
-  });
+  const ExperienceLevel(this.title, this.range);
+
+  String get label => '$title ($range)';
 }
 
 /// Returned when the user presses Continue.
 class InterviewSetupResult {
   final String role;
+  final ExperienceLevel experience;
 
-  /// Set when the user chooses an existing resume.
-  final InterviewResumeOption? existingResume;
+  /// Optional. Empty string when the user skipped it.
+  final String jobDescription;
 
-  /// Set when the user chooses a new PDF.
-  final PlatformFile? uploadedResume;
+  final PlatformFile resume;
 
   const InterviewSetupResult({
     required this.role,
-    this.existingResume,
-    this.uploadedResume,
+    required this.experience,
+    required this.jobDescription,
+    required this.resume,
   });
 
-  /// Convenience getter for the selected resume.
-  InterviewResumeOption? get resume {
-    if (existingResume != null) return existingResume;
-    if (uploadedResume != null) {
-      return InterviewResumeOption(
-        id: 'uploaded_${uploadedResume!.name}',
-        title: uploadedResume!.name,
-        subtitle: 'Uploaded resume',
-      );
-    }
-    return null;
-  }
-
-  bool get isExistingResumeSelected => existingResume != null;
-
-  bool get isNewResumeSelected => uploadedResume != null;
+  bool get hasJobDescription => jobDescription.isNotEmpty;
 }
 
 Future<InterviewSetupResult?> showInterviewSetupSheet({
   required BuildContext context,
-  List<InterviewResumeOption>? resumes,
-  InterviewResumeOption? existingResume,
 }) {
-  final List<InterviewResumeOption> effectiveResumes = [
-    if (resumes != null) ...resumes,
-    if (resumes == null && existingResume != null) existingResume,
-  ];
-
   return showModalBottomSheet<InterviewSetupResult>(
     context: context,
     isScrollControlled: true,
@@ -67,44 +51,34 @@ Future<InterviewSetupResult?> showInterviewSetupSheet({
     enableDrag: true,
     useSafeArea: true,
     backgroundColor: Colors.transparent,
-    barrierColor: Colors.black.withOpacity(0.55),
-    builder: (context) {
-      return InterviewSetupSheet(
-        resumes: effectiveResumes,
-        existingResume: existingResume ?? effectiveResumes.firstOrNull,
-      );
-    },
+    barrierColor: Colors.black.withOpacity(0.6),
+    builder: (_) => const InterviewSetupSheet(),
   );
 }
 
 class InterviewSetupSheet extends StatefulWidget {
-  final List<InterviewResumeOption> resumes;
-  final InterviewResumeOption? existingResume;
-
-  const InterviewSetupSheet({
-    super.key,
-    this.resumes = const [],
-    this.existingResume,
-  });
+  const InterviewSetupSheet({super.key});
 
   @override
-  State<InterviewSetupSheet> createState() =>
-      _InterviewSetupSheetState();
+  State<InterviewSetupSheet> createState() => _InterviewSetupSheetState();
 }
 
 class _InterviewSetupSheetState extends State<InterviewSetupSheet> {
-  final TextEditingController _customRoleController =
-  TextEditingController();
+  final TextEditingController _customRoleController = TextEditingController();
+  final TextEditingController _jobDescController = TextEditingController();
 
   String? _selectedRole;
-  bool _useExistingResume = true;
-  InterviewResumeOption? _selectedExistingResume;
+  ExperienceLevel? _selectedExperience;
   PlatformFile? _uploadedResume;
   bool _isPickingFile = false;
+  bool _isStarting = false;
 
-  static const Color _accent = Color(0xFF8B7CFF);
-  static const Color _background = Color(0xFF171729);
-  static const Color _muted = Color(0xFFAAAAC4);
+  Color get _gold => context.goldColor;
+  Color get _goldSoft => context.goldSoftColor;
+
+  // Low-opacity gold palette
+  static const Color _sheetBackground = Color(0xFF0C0A06);
+  static const Color _menuBackground = Color(0xFF14110A);
 
   static const List<String> _roles = [
     'Software Developer',
@@ -140,55 +114,29 @@ class _InterviewSetupSheetState extends State<InterviewSetupSheet> {
     'Other',
   ];
 
-  @override
-  void initState() {
-    super.initState();
-    if (widget.resumes.isNotEmpty) {
-      _selectedExistingResume = widget.existingResume ?? widget.resumes.first;
-      _useExistingResume = true;
-    } else if (widget.existingResume != null) {
-      _selectedExistingResume = widget.existingResume;
-      _useExistingResume = true;
-    } else {
-      _useExistingResume = false;
-    }
-  }
-
   bool get _isOtherRole => _selectedRole == 'Other';
 
-  String get _finalRole {
-    if (_isOtherRole) {
-      return _customRoleController.text.trim();
-    }
+  String get _finalRole =>
+      _isOtherRole ? _customRoleController.text.trim() : (_selectedRole ?? '');
 
-    return _selectedRole ?? '';
-  }
-
-  bool get _hasResume {
-    if (_useExistingResume) {
-      return _selectedExistingResume != null;
-    }
-
-    return _uploadedResume != null;
-  }
-
-  bool get _canContinue {
-    return _selectedRole != null &&
-        _finalRole.isNotEmpty &&
-        _hasResume &&
-        !_isPickingFile;
-  }
+  bool get _canContinue =>
+      _finalRole.isNotEmpty &&
+      _selectedExperience != null &&
+      _uploadedResume != null &&
+      !_isPickingFile &&
+      !_isStarting;
 
   @override
   void dispose() {
     _customRoleController.dispose();
+    _jobDescController.dispose();
     super.dispose();
   }
 
+  // ---------------- Actions ----------------
+
   Future<void> _pickResume() async {
-    setState(() {
-      _isPickingFile = true;
-    });
+    setState(() => _isPickingFile = true);
 
     try {
       final result = await FilePicker.pickFiles(
@@ -199,179 +147,204 @@ class _InterviewSetupSheetState extends State<InterviewSetupSheet> {
       );
 
       if (!mounted) return;
+      if (result == null || result.files.isEmpty) return;
 
-      if (result == null || result.files.isEmpty) {
-        return;
-      }
-
-      final file = result.files.single;
-
-      setState(() {
-        _uploadedResume = file;
-        _useExistingResume = false;
-      });
+      setState(() => _uploadedResume = result.files.single);
     } catch (error) {
       if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Could not select resume: $error'),
-          backgroundColor: Colors.red.shade700,
-        ),
-      );
+      _showMessage('Could not select resume: $error');
     } finally {
-      if (mounted) {
-        setState(() {
-          _isPickingFile = false;
-        });
-      }
+      if (mounted) setState(() => _isPickingFile = false);
     }
   }
 
-  void _selectExistingResume(InterviewResumeOption resume) {
-    setState(() {
-      _selectedExistingResume = resume;
-      _useExistingResume = true;
-      _uploadedResume = null;
-    });
-  }
-
-  void _selectNewResume() {
-    setState(() {
-      _useExistingResume = false;
-    });
-
-    _pickResume();
-  }
-
-  void _continue() {
-    if (!_canContinue) {
-      String message = 'Please complete all required fields.';
-
-      if (_selectedRole == null) {
-        message = 'Please select an interview role.';
-      } else if (_isOtherRole &&
-          _customRoleController.text.trim().isEmpty) {
-        message = 'Please enter your desired role.';
-      } else if (!_hasResume) {
-        message = 'Please select or upload a resume.';
-      }
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(message),
-          backgroundColor: _background,
-        ),
-      );
-      return;
-    }
-
-    Navigator.of(context).pop(
-      InterviewSetupResult(
-        role: _finalRole,
-        existingResume:
-        _useExistingResume ? _selectedExistingResume : null,
-        uploadedResume:
-        _useExistingResume ? null : _uploadedResume,
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message, style: const TextStyle(color: Colors.white)),
+        backgroundColor: _menuBackground,
+        behavior: SnackBarBehavior.floating,
       ),
     );
   }
 
+  Future<void> _startInterview() async {
+    if (!_canContinue || _isStarting) {
+      if (!_canContinue) {
+        String message = 'Please complete all required fields.';
+
+        if (_selectedRole == null) {
+          message = 'Please select an interview role.';
+        } else if (_isOtherRole && _customRoleController.text.trim().isEmpty) {
+          message = 'Please enter your desired role.';
+        } else if (_uploadedResume == null) {
+          message = 'Please upload your resume.';
+        } else if (_selectedExperience == null) {
+          message = 'Please select your experience level.';
+        }
+
+        _showMessage(message);
+      }
+      return;
+    }
+
+    setState(() => _isStarting = true);
+
+    try {
+      String backendExp = 'freshie';
+      if (_selectedExperience == ExperienceLevel.intermediate) {
+        backendExp = 'intermediate';
+      } else if (_selectedExperience == ExperienceLevel.senior) {
+        backendExp = 'senior';
+      }
+
+      final response = await InterviewService.startInterview(
+        filePath: _uploadedResume!.path,
+        fileBytes: _uploadedResume!.bytes,
+        fileName: _uploadedResume!.name,
+        targetRole: _finalRole,
+        jobDescription: _jobDescController.text.trim(),
+        experienceLevel: backendExp,
+      );
+
+      if (!mounted) return;
+
+      final data = (response['data'] as Map<String, dynamic>?) ?? {};
+      final interviewId = data['interviewId']?.toString() ?? '';
+      final currentQ = data['currentQuestion'] as Map<String, dynamic>?;
+      final firstQuestion = currentQ?['question']?.toString() ??
+          'Tell me about yourself and your background.';
+
+      final setup = InterviewSetupResult(
+        role: _finalRole,
+        experience: _selectedExperience!,
+        jobDescription: _jobDescController.text.trim(),
+        resume: _uploadedResume!,
+      );
+
+      final navigator = Navigator.of(context);
+
+      // Close the sheet and return the result.
+      navigator.pop(setup);
+
+      // Open the interview page.
+      navigator.push(
+        MaterialPageRoute(
+          builder: (_) => InterviewQuestionPage(
+            interviewId: interviewId,
+            jobRole: setup.role,
+            initialQuestion: firstQuestion,
+            totalQuestions: 10,
+          ),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      _showMessage(error.toString().replaceFirst('Exception: ', ''));
+    } finally {
+      if (mounted) {
+        setState(() => _isStarting = false);
+      }
+    }
+  }
+
+  // ---------------- Build ----------------
+
   @override
   Widget build(BuildContext context) {
     return DraggableScrollableSheet(
-      initialChildSize: 0.82,
+      initialChildSize: 0.88,
       minChildSize: 0.55,
       maxChildSize: 0.95,
       expand: false,
       builder: (context, scrollController) {
         return ClipRRect(
-          borderRadius: const BorderRadius.vertical(
-            top: Radius.circular(30),
-          ),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
           child: BackdropFilter(
             filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
             child: Container(
               decoration: BoxDecoration(
-                color: _background.withOpacity(0.96),
-                borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(30),
-                ),
-                border: Border.all(
-                  color: Colors.white.withOpacity(0.12),
-                ),
+                color: context.sheetBg,
+                borderRadius:
+                    const BorderRadius.vertical(top: Radius.circular(30)),
+                border: Border.all(color: context.sheetBorder),
               ),
               child: ListView(
                 controller: scrollController,
-                padding: const EdgeInsets.fromLTRB(22, 12, 22, 28),
+                padding: EdgeInsets.fromLTRB(
+                  22,
+                  12,
+                  22,
+                  28 + MediaQuery.of(context).viewInsets.bottom,
+                ),
                 children: [
                   Center(
                     child: Container(
                       width: 42,
                       height: 5,
                       decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.28),
+                        color: _gold.withOpacity(context.isDark ? 0.28 : 0.45),
                         borderRadius: BorderRadius.circular(20),
                       ),
                     ),
                   ),
                   const SizedBox(height: 24),
-
                   _buildHeader(),
-
                   const SizedBox(height: 28),
 
+                  // 1. Resume
+                  _buildSectionTitle(
+                    icon: Icons.description_outlined,
+                    title: 'Upload your resume',
+                    subtitle: 'Upload a PDF so we can personalise the questions.',
+                  ),
+                  const SizedBox(height: 14),
+                  _buildResumeUpload(),
+                  const SizedBox(height: 28),
+
+                  // 2. Role
                   _buildSectionTitle(
                     icon: Icons.work_outline_rounded,
                     title: 'Choose your interview role',
-                    subtitle:
-                    'We will tailor the questions to your target role.',
+                    subtitle: 'We will tailor the questions to your target role.',
                   ),
-
                   const SizedBox(height: 14),
-
                   _buildRoleDropdown(),
-
                   if (_isOtherRole) ...[
                     const SizedBox(height: 14),
                     _buildCustomRoleField(),
                   ],
-
                   const SizedBox(height: 28),
 
+                  // 3. Experience
                   _buildSectionTitle(
-                    icon: Icons.description_outlined,
-                    title: 'Choose your resume',
-                    subtitle:
-                    'Use your saved resume or upload a new PDF.',
+                    icon: Icons.trending_up_rounded,
+                    title: 'Experience level',
+                    subtitle: 'Questions will match your seniority.',
                   ),
-
                   const SizedBox(height: 14),
-
-                  ..._buildExistingResumeCards(),
-
-                  const SizedBox(height: 12),
-
-                  _buildUploadResumeCard(),
-
-                  if (!_useExistingResume &&
-                      _uploadedResume != null) ...[
-                    const SizedBox(height: 12),
-                    _buildSelectedFileInfo(),
-                  ],
-
+                  _buildExperienceDropdown(),
                   const SizedBox(height: 28),
+
+                  // 4. Job description (optional)
+                  _buildSectionTitle(
+                    icon: Icons.article_outlined,
+                    title: 'Job description',
+                    subtitle: 'Paste the job posting for more relevant questions.',
+                    optional: true,
+                  ),
+                  const SizedBox(height: 14),
+                  _buildJobDescriptionField(),
+                  const SizedBox(height: 30),
 
                   _buildContinueButton(),
-
                   const SizedBox(height: 12),
-
                   Center(
                     child: Text(
                       'Your interview will be personalized to your role and resume.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        color: _muted.withOpacity(0.85),
+                        color: context.textMuted,
                         fontSize: 11.5,
                         height: 1.5,
                       ),
@@ -386,6 +359,8 @@ class _InterviewSetupSheetState extends State<InterviewSetupSheet> {
     );
   }
 
+  // ---------------- Header / titles ----------------
+
   Widget _buildHeader() {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -395,46 +370,40 @@ class _InterviewSetupSheetState extends State<InterviewSetupSheet> {
           height: 52,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(17),
-            gradient: const LinearGradient(
-              colors: [
-                Color(0xFF9A8CFF),
-                Color(0xFF6A5AE0),
-              ],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
+            color: _gold.withOpacity(0.12),
+            border: Border.all(color: _gold.withOpacity(0.4)),
             boxShadow: [
               BoxShadow(
-                color: _accent.withOpacity(0.25),
+                color: _gold.withOpacity(0.12),
                 blurRadius: 18,
-                offset: const Offset(0, 7),
+                offset: const Offset(0, 6),
               ),
             ],
           ),
-          child: const Icon(
+          child: Icon(
             Icons.record_voice_over_rounded,
-            color: Colors.white,
-            size: 27,
+            color: _gold.withOpacity(0.9),
+            size: 26,
           ),
         ),
         const SizedBox(width: 14),
-        const Expanded(
+        Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
                 'Set up your interview',
                 style: TextStyle(
-                  color: Colors.white,
+                  color: context.textPrimary,
                   fontSize: 21,
                   fontWeight: FontWeight.w700,
                 ),
               ),
-              SizedBox(height: 6),
+              const SizedBox(height: 6),
               Text(
                 'Let’s prepare you for your next opportunity.',
                 style: TextStyle(
-                  color: _muted,
+                  color: context.textSecondary,
                   fontSize: 12.5,
                   height: 1.4,
                 ),
@@ -445,10 +414,7 @@ class _InterviewSetupSheetState extends State<InterviewSetupSheet> {
         IconButton(
           tooltip: 'Close',
           onPressed: () => Navigator.of(context).pop(),
-          icon: const Icon(
-            Icons.close_rounded,
-            color: _muted,
-          ),
+          icon: Icon(Icons.close_rounded, color: context.textSecondary),
         ),
       ],
     );
@@ -458,29 +424,57 @@ class _InterviewSetupSheetState extends State<InterviewSetupSheet> {
     required IconData icon,
     required String title,
     required String subtitle,
+    bool optional = false,
   }) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, color: _accent, size: 21),
+        Icon(icon, color: _gold.withOpacity(0.85), size: 21),
         const SizedBox(width: 10),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                title,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                ),
+              Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      title,
+                      style: TextStyle(
+                        color: context.textPrimary,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  if (optional) ...[
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: _gold.withOpacity(0.10),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                            color: _gold.withOpacity(0.35)),
+                      ),
+                      child: Text(
+                        'Optional',
+                        style: TextStyle(
+                          color: _goldSoft,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
               ),
               const SizedBox(height: 5),
               Text(
                 subtitle,
-                style: const TextStyle(
-                  color: _muted,
+                style: TextStyle(
+                  color: context.textSecondary,
                   fontSize: 11.5,
                   height: 1.4,
                 ),
@@ -492,46 +486,204 @@ class _InterviewSetupSheetState extends State<InterviewSetupSheet> {
     );
   }
 
+  // ---------------- Resume upload ----------------
+
+  Widget _buildResumeUpload() {
+    final file = _uploadedResume;
+    if (file == null) return _buildUploadCard();
+    return _buildSelectedFileCard(file);
+  }
+
+  Widget _buildUploadCard() {
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 200),
+      decoration: BoxDecoration(
+        color: context.innerCardBg,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: context.innerCardBorder),
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: _isPickingFile ? null : _pickResume,
+          child: Padding(
+            padding: const EdgeInsets.all(15),
+            child: Row(
+              children: [
+                Container(
+                  height: 43,
+                  width: 43,
+                  decoration: BoxDecoration(
+                    color: _gold.withOpacity(0.12),
+                    borderRadius: BorderRadius.circular(13),
+                  ),
+                  child: Icon(
+                    Icons.cloud_upload_outlined,
+                    color: _gold.withOpacity(0.85),
+                    size: 22,
+                  ),
+                ),
+                const SizedBox(width: 13),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Upload resume',
+                        style: TextStyle(
+                          color: context.textPrimary,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 5),
+                      Text(
+                        'Choose a PDF file from your device',
+                        style: TextStyle(
+                          color: context.textSecondary,
+                          fontSize: 11,
+                          height: 1.35,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                _isPickingFile
+                    ? SizedBox(
+                        width: 21,
+                        height: 21,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: _gold.withOpacity(0.8),
+                        ),
+                      )
+                    : Icon(
+                        Icons.add_circle_outline_rounded,
+                        color: _gold.withOpacity(0.7),
+                        size: 23,
+                      ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSelectedFileCard(PlatformFile file) {
+    final sizeInKb = file.size / 1024;
+    final sizeLabel = sizeInKb >= 1024
+        ? '${(sizeInKb / 1024).toStringAsFixed(2)} MB'
+        : '${sizeInKb.toStringAsFixed(0)} KB';
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(15, 12, 8, 12),
+      decoration: BoxDecoration(
+        color: _gold.withOpacity(0.08),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: _gold.withOpacity(0.45)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            height: 43,
+            width: 43,
+            decoration: BoxDecoration(
+              color: _gold.withOpacity(0.14),
+              borderRadius: BorderRadius.circular(13),
+            ),
+            child: Icon(
+              Icons.picture_as_pdf_rounded,
+              color: _gold.withOpacity(0.9),
+              size: 22,
+            ),
+          ),
+          const SizedBox(width: 13),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  file.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: context.textPrimary,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  sizeLabel,
+                  style: TextStyle(
+                    color: context.textSecondary,
+                    fontSize: 11,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            tooltip: 'Change file',
+            onPressed: _isPickingFile ? null : _pickResume,
+            icon: Icon(
+              Icons.swap_horiz_rounded,
+              color: _gold.withOpacity(0.75),
+              size: 21,
+            ),
+          ),
+          IconButton(
+            tooltip: 'Remove file',
+            onPressed: () => setState(() => _uploadedResume = null),
+            icon: Icon(
+              Icons.close_rounded,
+              color: context.textSecondary,
+              size: 20,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ---------------- Dropdowns / fields ----------------
+
+  BoxDecoration get _fieldDecoration => BoxDecoration(
+        color: context.innerCardBg,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: context.innerCardBorder),
+      );
+
   Widget _buildRoleDropdown() {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14),
-      decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.055),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: Colors.white.withOpacity(0.12),
-        ),
-      ),
+      decoration: _fieldDecoration,
       child: DropdownButtonHideUnderline(
         child: DropdownButton<String>(
           value: _selectedRole,
           isExpanded: true,
-          dropdownColor: const Color(0xFF25253C),
+          dropdownColor: context.sheetBg,
           borderRadius: BorderRadius.circular(16),
-          hint: const Text(
+          hint: Text(
             'Select a role',
-            style: TextStyle(color: _muted, fontSize: 13),
+            style: TextStyle(color: context.textSecondary, fontSize: 13),
           ),
-          icon: const Icon(
+          icon: Icon(
             Icons.keyboard_arrow_down_rounded,
-            color: _muted,
+            color: _gold.withOpacity(0.7),
           ),
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 13,
-          ),
-          items: _roles.map((role) {
-            return DropdownMenuItem<String>(
-              value: role,
-              child: Text(role),
-            );
-          }).toList(),
+          style: TextStyle(color: context.textPrimary, fontSize: 13),
+          items: _roles
+              .map((role) =>
+                  DropdownMenuItem<String>(value: role, child: Text(role)))
+              .toList(),
           onChanged: (value) {
             setState(() {
               _selectedRole = value;
-              if (value != 'Other') {
-                _customRoleController.clear();
-              }
+              if (value != 'Other') _customRoleController.clear();
             });
           },
         ),
@@ -542,334 +694,180 @@ class _InterviewSetupSheetState extends State<InterviewSetupSheet> {
   Widget _buildCustomRoleField() {
     return TextField(
       controller: _customRoleController,
-      style: const TextStyle(
-        color: Colors.white,
-        fontSize: 13,
-      ),
+      cursorColor: _gold,
+      style: TextStyle(color: context.textPrimary, fontSize: 13),
       onChanged: (_) => setState(() {}),
-      decoration: InputDecoration(
-        hintText: 'Enter your role, e.g. AI Research Engineer',
-        hintStyle: const TextStyle(
-          color: _muted,
-          fontSize: 12,
-        ),
-        prefixIcon: const Icon(
+      decoration: _inputDecoration(
+        hint: 'Enter your role, e.g. AI Research Engineer',
+        prefix: Icon(
           Icons.edit_outlined,
-          color: _accent,
+          color: _gold.withOpacity(0.75),
           size: 20,
         ),
-        filled: true,
-        fillColor: Colors.white.withOpacity(0.055),
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 14,
-          vertical: 15,
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide(
-            color: Colors.white.withOpacity(0.12),
-          ),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(
-            color: _accent,
-            width: 1.3,
-          ),
-        ),
       ),
     );
   }
 
-  List<Widget> _buildExistingResumeCards() {
-    final resumes = widget.resumes.isNotEmpty
-        ? widget.resumes
-        : (widget.existingResume != null ? [widget.existingResume!] : <InterviewResumeOption>[]);
-
-    if (resumes.isEmpty) {
-      return [
-        _resumeOptionCard(
-          selected: false,
-          enabled: false,
-          icon: Icons.description_rounded,
-          title: 'No saved resume found',
-          subtitle: 'Upload a PDF resume to continue',
-          trailing: const Icon(
-            Icons.info_outline_rounded,
-            color: Colors.white30,
-            size: 22,
-          ),
-          onTap: null,
-        ),
-      ];
-    }
-
-    return resumes.map((resume) {
-      final isSelected = _useExistingResume && _selectedExistingResume?.id == resume.id;
-      return Padding(
-        padding: const EdgeInsets.only(bottom: 12),
-        child: _resumeOptionCard(
-          selected: isSelected,
-          enabled: true,
-          icon: Icons.description_rounded,
-          title: resume.title,
-          subtitle: resume.subtitle ?? 'Your resume saved in Preply',
-          trailing: isSelected
-              ? const Icon(
-                  Icons.check_circle_rounded,
-                  color: _accent,
-                  size: 23,
-                )
-              : const Icon(
-                  Icons.radio_button_unchecked_rounded,
-                  color: _muted,
-                  size: 22,
-                ),
-          onTap: () => _selectExistingResume(resume),
-        ),
-      );
-    }).toList();
-  }
-
-  Widget _buildUploadResumeCard() {
-    final isSelected = !_useExistingResume;
-
-    return _resumeOptionCard(
-      selected: isSelected,
-      enabled: true,
-      icon: Icons.cloud_upload_outlined,
-      title: 'Upload new resume',
-      subtitle: 'Choose a PDF file from your device',
-      trailing: _isPickingFile
-          ? const SizedBox(
-        width: 21,
-        height: 21,
-        child: CircularProgressIndicator(
-          strokeWidth: 2,
-          color: _accent,
-        ),
-      )
-          : Icon(
-        isSelected
-            ? Icons.check_circle_rounded
-            : Icons.add_circle_outline_rounded,
-        color: isSelected ? _accent : _muted,
-        size: 23,
-      ),
-      onTap: _isPickingFile ? null : _selectNewResume,
-    );
-  }
-
-  Widget _resumeOptionCard({
-    required bool selected,
-    required bool enabled,
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required Widget trailing,
-    required VoidCallback? onTap,
-  }) {
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 200),
-      decoration: BoxDecoration(
-        color: selected
-            ? _accent.withOpacity(0.12)
-            : Colors.white.withOpacity(0.045),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: selected
-              ? _accent.withOpacity(0.8)
-              : Colors.white.withOpacity(0.11),
-          width: selected ? 1.3 : 1,
-        ),
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(18),
-          onTap: enabled ? onTap : null,
-          child: Padding(
-            padding: const EdgeInsets.all(15),
-            child: Row(
-              children: [
-                Container(
-                  height: 43,
-                  width: 43,
-                  decoration: BoxDecoration(
-                    color: selected
-                        ? _accent.withOpacity(0.18)
-                        : Colors.white.withOpacity(0.07),
-                    borderRadius: BorderRadius.circular(13),
-                  ),
-                  child: Icon(
-                    icon,
-                    color: enabled ? _accent : Colors.white30,
-                    size: 22,
-                  ),
-                ),
-                const SizedBox(width: 13),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        style: TextStyle(
-                          color: enabled ? Colors.white : Colors.white54,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 5),
-                      Text(
-                        subtitle,
-                        style: const TextStyle(
-                          color: _muted,
-                          fontSize: 11,
-                          height: 1.35,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                trailing,
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSelectedFileInfo() {
-    final file = _uploadedResume!;
-
-    final sizeInKb = file.size / 1024;
-    final sizeLabel = sizeInKb >= 1024
-        ? '${(sizeInKb / 1024).toStringAsFixed(2)} MB'
-        : '${sizeInKb.toStringAsFixed(0)} KB';
-
+  Widget _buildExperienceDropdown() {
     return Container(
-      padding: const EdgeInsets.all(13),
-      decoration: BoxDecoration(
-        color: const Color(0xFF31C48D).withOpacity(0.08),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: const Color(0xFF31C48D).withOpacity(0.3),
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      decoration: _fieldDecoration,
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<ExperienceLevel>(
+          value: _selectedExperience,
+          isExpanded: true,
+          dropdownColor: context.sheetBg,
+          borderRadius: BorderRadius.circular(16),
+          hint: Text(
+            'Select experience level',
+            style: TextStyle(color: context.textSecondary, fontSize: 13),
+          ),
+          icon: Icon(
+            Icons.keyboard_arrow_down_rounded,
+            color: _gold.withOpacity(0.7),
+          ),
+          style: TextStyle(color: context.textPrimary, fontSize: 13),
+          items: ExperienceLevel.values
+              .map(
+                (level) => DropdownMenuItem<ExperienceLevel>(
+                  value: level,
+                  child: Text(level.label),
+                ),
+              )
+              .toList(),
+          onChanged: (value) => setState(() => _selectedExperience = value),
         ),
-      ),
-      child: Row(
-        children: [
-          const Icon(
-            Icons.picture_as_pdf_rounded,
-            color: Color(0xFF31C48D),
-            size: 23,
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  file.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  sizeLabel,
-                  style: const TextStyle(
-                    color: _muted,
-                    fontSize: 10.5,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          IconButton(
-            tooltip: 'Remove file',
-            onPressed: () {
-              setState(() {
-                _uploadedResume = null;
-                _useExistingResume = _selectedExistingResume != null;
-              });
-            },
-            icon: const Icon(
-              Icons.close_rounded,
-              color: _muted,
-              size: 19,
-            ),
-          ),
-        ],
       ),
     );
   }
+
+  Widget _buildJobDescriptionField() {
+    return TextField(
+      controller: _jobDescController,
+      cursorColor: _gold,
+      minLines: 4,
+      maxLines: 7,
+      maxLength: 2000,
+      keyboardType: TextInputType.multiline,
+      textInputAction: TextInputAction.newline,
+      style: TextStyle(color: context.textPrimary, fontSize: 13, height: 1.45),
+      decoration: _inputDecoration(
+        hint: 'Paste the job description here (optional)',
+      ).copyWith(
+        counterStyle: TextStyle(
+          color: context.textMuted,
+          fontSize: 10.5,
+        ),
+      ),
+    );
+  }
+
+  InputDecoration _inputDecoration({required String hint, Widget? prefix}) {
+    return InputDecoration(
+      hintText: hint,
+      hintStyle: TextStyle(color: context.textSecondary, fontSize: 12),
+      prefixIcon: prefix,
+      filled: true,
+      fillColor: context.innerCardBg,
+      contentPadding:
+          const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: BorderSide(color: context.innerCardBorder),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide:
+            BorderSide(color: _gold.withOpacity(0.65), width: 1.3),
+      ),
+    );
+  }
+
+  // ---------------- Continue button ----------------
 
   Widget _buildContinueButton() {
-    return SizedBox(
-      width: double.infinity,
-      height: 54,
-      child: DecoratedBox(
+    final active = _canContinue;
+    final isDark = context.isDark;
+    final btnTextColor = active
+        ? (isDark ? context.textPrimary : Colors.white)
+        : context.textMuted;
+
+    return GestureDetector(
+      onTap: _startInterview,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 250),
+        height: 54,
+        width: double.infinity,
         decoration: BoxDecoration(
-          gradient: _canContinue
-              ? const LinearGradient(
-            colors: [
-              Color(0xFF9A8CFF),
-              Color(0xFF6A5AE0),
-            ],
-          )
-              : LinearGradient(
-            colors: [
-              Colors.grey.shade700,
-              Colors.grey.shade800,
-            ],
-          ),
+          gradient: active
+              ? (isDark
+                  ? null
+                  : const LinearGradient(
+                      colors: [Color(0xFFD97706), Color(0xFFB45309)],
+                    ))
+              : null,
+          color: active
+              ? (isDark ? _gold.withOpacity(0.20) : null)
+              : (isDark
+                  ? Colors.white.withOpacity(0.06)
+                  : Colors.black.withOpacity(0.04)),
           borderRadius: BorderRadius.circular(16),
-          boxShadow: _canContinue
+          border: Border.all(
+            color: active
+                ? (isDark ? _gold.withOpacity(0.65) : Colors.transparent)
+                : (isDark
+                    ? Colors.white.withOpacity(0.12)
+                    : Colors.black.withOpacity(0.08)),
+            width: 1.3,
+          ),
+          boxShadow: active
               ? [
-            BoxShadow(
-              color: _accent.withOpacity(0.22),
-              blurRadius: 15,
-              offset: const Offset(0, 5),
-            ),
-          ]
-              : [],
+                  BoxShadow(
+                    color: _gold.withOpacity(isDark ? 0.18 : 0.28),
+                    blurRadius: 20,
+                    offset: const Offset(0, 5),
+                  ),
+                ]
+              : const [],
         ),
-        child: ElevatedButton(
-          onPressed: _canContinue ? _continue : null,
-          style: ElevatedButton.styleFrom(
-            backgroundColor: Colors.transparent,
-            disabledBackgroundColor: Colors.transparent,
-            shadowColor: Colors.transparent,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Text(
-                'Continue to interview',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 14,
-                ),
-              ),
-              const SizedBox(width: 9),
-              Icon(
-                Icons.arrow_forward_rounded,
-                color: Colors.white.withOpacity(0.95),
-                size: 19,
-              ),
-            ],
-          ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: _isStarting
+              ? [
+                  SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.2,
+                      valueColor: AlwaysStoppedAnimation<Color>(btnTextColor),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Text(
+                    'Setting up your interview...',
+                    style: TextStyle(
+                      color: btnTextColor,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 14,
+                    ),
+                  ),
+                ]
+              : [
+                  Text(
+                    'Continue to interview',
+                    style: TextStyle(
+                      color: btnTextColor,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 14,
+                    ),
+                  ),
+                  const SizedBox(width: 9),
+                  Icon(
+                    Icons.arrow_forward_rounded,
+                    color: btnTextColor,
+                    size: 19,
+                  ),
+                ],
         ),
       ),
     );

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:preply/screens/reminders/services/reminder_service.dart';
+import 'package:preply/theme/app_colors.dart';
 import 'package:preply/utils/app_snackbar.dart';
 import 'package:preply/widgets/animated_bg.dart';
 import 'package:preply/widgets/animated_button.dart';
@@ -86,12 +87,16 @@ class _AddReminderScreenState extends State<AddReminderScreen> {
   InputDecoration _decoration(String hint, {String? error}) => InputDecoration(
         hintText: hint,
         errorText: error,
-        hintStyle: const TextStyle(color: Colors.white38),
+        hintStyle: TextStyle(color: context.textMuted),
         filled: true,
-        fillColor: Colors.white.withOpacity(0.08),
+        fillColor: context.innerCardBg,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide.none,
+          borderSide: BorderSide(color: context.innerCardBorder),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: context.innerCardBorder),
         ),
       );
 
@@ -103,8 +108,11 @@ class _AddReminderScreenState extends State<AddReminderScreen> {
         appBar: AppBar(
           backgroundColor: Colors.transparent,
           elevation: 0,
-          foregroundColor: Colors.white,
-          title: const Text('New reminder'),
+          foregroundColor: context.textPrimary,
+          title: Text(
+            'New reminder',
+            style: TextStyle(color: context.textPrimary),
+          ),
         ),
         body: ListView(
           padding: const EdgeInsets.all(20),
@@ -112,7 +120,7 @@ class _AddReminderScreenState extends State<AddReminderScreen> {
             TextField(
               controller: _titleController,
               autofocus: true,
-              style: const TextStyle(color: Colors.white, fontSize: 18),
+              style: TextStyle(color: context.textPrimary, fontSize: 18),
               decoration: _decoration('Title', error: _titleError),
               onChanged: (_) {
                 if (_titleError != null) setState(() => _titleError = null);
@@ -122,7 +130,7 @@ class _AddReminderScreenState extends State<AddReminderScreen> {
             TextField(
               controller: _noteController,
               maxLines: 3,
-              style: const TextStyle(color: Colors.white),
+              style: TextStyle(color: context.textPrimary),
               decoration: _decoration('Add note (optional)'),
             ),
             const SizedBox(height: 20),

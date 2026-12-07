@@ -1,9 +1,10 @@
 // File: lib/widgets/onboarding_illustration.dart
+import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
 
-/// Icon-based illustration with gently floating chips. No image assets needed.
+/// Icon-based illustration with gently floating chips matching AnimatedBackground theme.
 class OnboardingIllustration extends StatefulWidget {
   const OnboardingIllustration({
     super.key,
@@ -32,10 +33,17 @@ class _OnboardingIllustrationState extends State<OnboardingIllustration>
     Alignment(0.95, 0.0),
     Alignment(-0.4, 0.92),
   ];
-  static const _chipColors = [
+
+  static const _chipColorsLight = [
     AppColors.primary,
     Color(0xFF0EA5E9),
     AppColors.accent,
+  ];
+
+  static const _chipColorsDark = [
+    Color(0xFFFFD98A),
+    Color(0xFFFFE7AD),
+    Color(0xFFFFF1C2),
   ];
 
   @override
@@ -46,9 +54,23 @@ class _OnboardingIllustrationState extends State<OnboardingIllustration>
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
+    final isDark = context.isDark;
     final size = widget.size;
     final chipSize = size * 0.2;
+
+    final primaryAccent = isDark ? AppColors.gold : AppColors.primary;
+    final mainGradient = isDark
+        ? const LinearGradient(
+            colors: [
+              Color(0xFFFFB300),
+              Color(0xFFFFD54F),
+            ],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          )
+        : AppColors.brandGradient;
+
+    final chipColors = isDark ? _chipColorsDark : _chipColorsLight;
 
     return SizedBox(
       width: size,
@@ -60,6 +82,7 @@ class _OnboardingIllustrationState extends State<OnboardingIllustration>
           return Stack(
             alignment: Alignment.center,
             children: [
+              // Outer ambient glow ring
               Container(
                 width: size,
                 height: size,
@@ -67,58 +90,77 @@ class _OnboardingIllustrationState extends State<OnboardingIllustration>
                   shape: BoxShape.circle,
                   gradient: RadialGradient(
                     colors: [
-                      AppColors.primary.withOpacity(0.2),
-                      AppColors.primary.withOpacity(0.02),
+                      primaryAccent.withOpacity(isDark ? 0.22 : 0.2),
+                      primaryAccent.withOpacity(0.01),
                     ],
                   ),
                 ),
               ),
+
+              // Floating central orb
               Transform.translate(
                 offset: Offset(0, t * 10),
                 child: Container(
-                  width: size * 0.58,
-                  height: size * 0.58,
+                  width: size * 0.56,
+                  height: size * 0.56,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    gradient: AppColors.brandGradient,
+                    gradient: mainGradient,
                     boxShadow: [
                       BoxShadow(
-                        color: AppColors.primary.withOpacity(0.4),
+                        color: primaryAccent.withOpacity(isDark ? 0.35 : 0.4),
                         blurRadius: 40,
-                        offset: const Offset(0, 20),
+                        offset: const Offset(0, 16),
                       ),
                     ],
                   ),
                   child: Icon(
                     widget.mainIcon,
-                    color: Colors.white,
+                    color: isDark ? const Color(0xFF1E1700) : Colors.white,
                     size: size * 0.28,
                   ),
                 ),
               ),
+
+              // Floating orbiting glass chips
               for (var i = 0; i < widget.floatingIcons.length && i < 3; i++)
                 Align(
                   alignment: _alignments[i],
                   child: Transform.translate(
                     offset: Offset(0, i.isEven ? -t * 14 : t * 14),
-                    child: Container(
-                      width: chipSize,
-                      height: chipSize,
-                      decoration: BoxDecoration(
-                        color: cs.surface,
-                        borderRadius: BorderRadius.circular(chipSize * 0.32),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withOpacity(0.12),
-                            blurRadius: 16,
-                            offset: const Offset(0, 8),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(chipSize * 0.32),
+                      child: BackdropFilter(
+                        filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                        child: Container(
+                          width: chipSize,
+                          height: chipSize,
+                          decoration: BoxDecoration(
+                            color: isDark
+                                ? Colors.white.withOpacity(0.08)
+                                : Colors.white.withOpacity(0.80),
+                            borderRadius:
+                                BorderRadius.circular(chipSize * 0.32),
+                            border: Border.all(
+                              color: isDark
+                                  ? Colors.white.withOpacity(0.14)
+                                  : Colors.black.withOpacity(0.08),
+                              width: 1,
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withOpacity(0.12),
+                                blurRadius: 16,
+                                offset: const Offset(0, 8),
+                              ),
+                            ],
                           ),
-                        ],
-                      ),
-                      child: Icon(
-                        widget.floatingIcons[i],
-                        color: _chipColors[i],
-                        size: chipSize * 0.5,
+                          child: Icon(
+                            widget.floatingIcons[i],
+                            color: chipColors[i],
+                            size: chipSize * 0.5,
+                          ),
+                        ),
                       ),
                     ),
                   ),

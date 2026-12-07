@@ -1,5 +1,6 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:preply/theme/app_colors.dart';
 
 class ActionGlassCard extends StatelessWidget {
   final IconData icon;
@@ -15,7 +16,8 @@ class ActionGlassCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const accent = Color(0xFF579BFF);
+    final isDark = context.isDark;
+    final accent = isDark ? const Color(0xFFFFF3B0) : const Color(0xFF6C4DFF);
 
     return ClipRRect(
       borderRadius: BorderRadius.circular(16),
@@ -33,12 +35,21 @@ class ActionGlassCard extends StatelessWidget {
               width: double.infinity,
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.045),
+                color: context.cardBg,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: Colors.white.withOpacity(0.13),
-                  width: 1,
-                ),
+                // border: Border.all(
+                //   color: context.cardBorder,
+                //   width: 0.9,
+                // ),
+                boxShadow: isDark
+                    ? null
+                    : [
+                        BoxShadow(
+                          color: const Color(0xFF64748B).withOpacity(0.06),
+                          blurRadius: 14,
+                          offset: const Offset(0, 3),
+                        ),
+                      ],
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -49,10 +60,10 @@ class ActionGlassCard extends StatelessWidget {
                     width: 40,
                     height: 40,
                     decoration: BoxDecoration(
-                      color: const Color(0xFF17264A),
+                      color: accent.withOpacity(isDark ? 0.08 : 0.12),
                       borderRadius: BorderRadius.circular(11),
                       border: Border.all(
-                        color: accent.withOpacity(0.18),
+                        color: accent.withOpacity(isDark ? 0.18 : 0.25),
                       ),
                     ),
                     child: Icon(
@@ -69,10 +80,10 @@ class ActionGlassCard extends StatelessWidget {
                     title,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Color(0xFFDCE5F7),
-                      fontSize: 16,
-                      fontWeight: FontWeight.w500,
+                    style: TextStyle(
+                      color: context.textPrimary,
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ],

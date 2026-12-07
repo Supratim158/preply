@@ -1,9 +1,9 @@
 // File: lib/widgets/onboarding_indicator.dart
 import 'package:flutter/material.dart';
 
-/// Dot indicator. When [fromIndex] differs from [currentIndex] the active dot
-/// animates from the previous position on first build (pages are separate
-/// routes, so this is what makes the change visible).
+import '../theme/app_colors.dart';
+
+/// Dot indicator matching AnimatedBackground theme.
 class OnboardingIndicator extends StatefulWidget {
   const OnboardingIndicator({
     super.key,
@@ -41,7 +41,9 @@ class _OnboardingIndicatorState extends State<OnboardingIndicator> {
 
   @override
   Widget build(BuildContext context) {
-    final primary = Theme.of(context).colorScheme.primary;
+    final isDark = context.isDark;
+    final primary =
+        isDark ? AppColors.gold : Theme.of(context).colorScheme.primary;
 
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -56,6 +58,15 @@ class _OnboardingIndicatorState extends State<OnboardingIndicator> {
           decoration: BoxDecoration(
             color: isActive ? primary : primary.withOpacity(0.25),
             borderRadius: BorderRadius.circular(4),
+            boxShadow: isActive
+                ? [
+                    BoxShadow(
+                      color: primary.withOpacity(0.4),
+                      blurRadius: 8,
+                      offset: const Offset(0, 2),
+                    ),
+                  ]
+                : null,
           ),
         );
       }),

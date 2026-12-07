@@ -1,14 +1,16 @@
-
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:preply/theme/app_colors.dart';
 import 'package:preply/widgets/animated_button.dart';
 
 import 'interview_setup_sheet.dart';
 
 class InterviewIntroCard extends StatelessWidget {
+  final VoidCallback? onAfterSheet;
 
   const InterviewIntroCard({
     super.key,
+    this.onAfterSheet,
   });
 
   @override
@@ -22,17 +24,10 @@ class InterviewIntroCard extends StatelessWidget {
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(24),
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                const Color(0xFF536DFE).withOpacity(0.22),
-                const Color(0xFF8E5BFF).withOpacity(0.12),
-                Colors.white.withOpacity(0.04),
-              ],
-            ),
+            color: context.cardBg,
+            boxShadow: context.cardShadow,
             border: Border.all(
-              color: Colors.white.withOpacity(0.14),
+              color: context.cardBorder,
             ),
           ),
           child: Column(
@@ -44,36 +39,40 @@ class InterviewIntroCard extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF6485FF)
-                          .withOpacity(0.18),
+                      color: context.isDark
+                          ? const Color(0xFF6485FF).withOpacity(0.18)
+                          : const Color(0xFF2563EB).withOpacity(0.12),
                       borderRadius: BorderRadius.circular(15),
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.psychology_alt_rounded,
-                      color: Color(0xFF9BB5FF),
+                      color: context.isDark
+                          ? const Color(0xFF9BB5FF)
+                          : const Color(0xFF2563EB),
                       size: 28,
                     ),
                   ),
                   const SizedBox(width: 12),
-                  const Expanded(
+                  Expanded(
                     child: Column(
-                      crossAxisAlignment:
-                      CrossAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
                           'AI INTERVIEW COACH',
                           style: TextStyle(
-                            color: Color(0xFF9BB5FF),
-                            fontSize: 11,
-                            letterSpacing: 1.5,
+                            color: context.isDark
+                                ? const Color(0xFF9BB5FF)
+                                : const Color(0xFF1D4ED8),
+                            fontSize: 13.5,
+                            letterSpacing: 1.4,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
-                        SizedBox(height: 5),
+                        const SizedBox(height: 5),
                         Text(
                           'Practice makes progress',
                           style: TextStyle(
-                            color: Colors.white,
+                            color: context.textPrimary,
                             fontSize: 17,
                             fontWeight: FontWeight.w700,
                           ),
@@ -86,10 +85,10 @@ class InterviewIntroCard extends StatelessWidget {
 
               const SizedBox(height: 20),
 
-              const Text(
+              Text(
                 'Ready for your next interview?',
                 style: TextStyle(
-                  color: Colors.white,
+                  color: context.textPrimary,
                   fontSize: 22,
                   height: 1.25,
                   fontWeight: FontWeight.bold,
@@ -100,10 +99,10 @@ class InterviewIntroCard extends StatelessWidget {
 
               Text(
                 'Practice with AI-powered mock interviews, '
-                    'answer role-specific questions, and get '
-                    'feedback to improve your performance.',
+                'answer role-specific questions, and get '
+                'feedback to improve your performance.',
                 style: TextStyle(
-                  color: Colors.white.withOpacity(0.70),
+                  color: context.textSecondary,
                   fontSize: 14,
                   height: 1.6,
                 ),
@@ -130,32 +129,10 @@ class InterviewIntroCard extends StatelessWidget {
                   text: 'Start Mock Interview',
                   icon: Icons.mic_rounded,
                   onPressed: () async {
-                    final result = await showInterviewSetupSheet(
+                    await showInterviewSetupSheet(
                       context: context,
-                      resumes: const [
-                        InterviewResumeOption(
-                          id: 'resume_1',
-                          title: 'Software Developer Resume.pdf',
-                          subtitle: 'Updated October 2026',
-                        ),
-                        InterviewResumeOption(
-                          id: 'resume_2',
-                          title: 'General Resume.pdf',
-                          subtitle: 'General purpose resume',
-                        ),
-                      ],
                     );
-
-                    if (result == null || !context.mounted) return;
-
-                    final selectedRole = result.role;
-                    final selectedResumeId = result.resume?.id;
-
-                    debugPrint(
-                      'Starting mock interview for role: $selectedRole with resume: $selectedResumeId',
-                    );
-                    // Send selectedRole and selectedResumeId to your
-                    // interview setup API or next screen.
+                    onAfterSheet?.call();
                   },
                 ),
               ),
@@ -183,14 +160,16 @@ class _FeatureRow extends StatelessWidget {
         Icon(
           icon,
           size: 18,
-          color: const Color(0xFF91ADFF),
+          color: context.isDark
+              ? const Color(0xFF91ADFF)
+              : const Color(0xFF2563EB),
         ),
         const SizedBox(width: 10),
         Expanded(
           child: Text(
             text,
             style: TextStyle(
-              color: Colors.white.withOpacity(0.82),
+              color: context.textSecondary,
               fontSize: 13,
             ),
           ),

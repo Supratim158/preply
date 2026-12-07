@@ -6,6 +6,18 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../constants/links.dart';
 import '../components/reminder.dart';
 
+class RemindersByDateResult {
+  final List<Reminder> reminders;
+  final String message;
+  final String? date;
+
+  const RemindersByDateResult({
+    required this.reminders,
+    required this.message,
+    this.date,
+  });
+}
+
 class ReminderService {
   ReminderService._();
 
@@ -72,6 +84,57 @@ class ReminderService {
           .toList();
     } else {
       throw Exception(data['message'] ?? 'Failed to fetch reminders');
+    }
+  }
+
+  /// Fetch upcoming reminders via GET /api/reminders/upcoming
+  static Future<List<Reminder>> getUpcomingReminders() async {
+    final headers = await _getHeaders();
+    final response = await http.get(
+      Uri.parse('$remindersUrl/upcoming'),
+      headers: headers,
+    );
+
+    final data = jsonDecode(response.body);
+    if (response.statusCode == 200) {
+      final list = (data['reminders'] as List? ?? []);
+      return list
+          .map((item) => Reminder.fromJson(item as Map<String, dynamic>))
+          .toList();
+    } else {
+      throw Exception(data['message'] ?? 'Failed to fetch upcoming reminders');
+    }
+  }
+
+  /// Fetch reminders for a selected date via GET /api/reminders/date/:date
+  static Future<RemindersByDateResult> getRemindersByDate(DateTime date) async {
+    final y = date.year.toString().padLeft(4, '0');
+    final m = date.month.toString().padLeft(2, '0');
+    final d = date.day.toString().padLeft(2, '0');
+    final dateStr = '$y-$m-$d';
+
+    final headers = await _getHeaders();
+    final response = await http.get(
+      Uri.parse('$remindersUrl/date/$dateStr'),
+      headers: headers,
+    );
+
+    final data = jsonDecode(response.body);
+    if (response.statusCode == 200) {
+      final list = (data['reminders'] as List? ?? []);
+      final reminders = list
+          .map((item) => Reminder.fromJson(item as Map<String, dynamic>))
+          .toList();
+      final message = (data['message'] as String?) ?? 'No reminder';
+      return RemindersByDateResult(
+        reminders: reminders,
+        message: message,
+        date: data['date'] as String? ?? dateStr,
+      );
+    } else {
+      throw Exception(
+        data['message'] ?? 'Failed to fetch reminders for selected date',
+      );
     }
   }
 

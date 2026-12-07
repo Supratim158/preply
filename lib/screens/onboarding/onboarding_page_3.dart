@@ -1,6 +1,7 @@
 // File: lib/screens/onboarding/onboarding_page_3.dart
 import 'package:flutter/material.dart';
 
+import '../../theme/app_colors.dart';
 import '../../widgets/animated_button.dart';
 import '../../widgets/animated_page_transition.dart';
 import '../../widgets/onboarding_layout.dart';
@@ -15,6 +16,10 @@ class OnboardingPage3 extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = context.isDark;
+    final accentColor =
+        isDark ? AppColors.gold : Theme.of(context).colorScheme.primary;
+
     return OnboardingLayout(
       pageIndex: 2,
       previousIndex: previousIndex,
@@ -30,27 +35,41 @@ class OnboardingPage3 extends StatelessWidget {
         children: [
           AnimatedButton(
             text: 'Get Started',
-            onPressed: () => AppTransitions.push(
+            onPressed: () => AppTransitions.pushReplacement(
               context,
               const RegisterPage(),
               type: PageTransitionType.fadeScale,
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           Wrap(
             alignment: WrapAlignment.center,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text(
                 'Already have an account?',
-                style: Theme.of(context).textTheme.bodyMedium,
+                style: TextStyle(
+                  color: context.textSecondary,
+                  fontSize: 14,
+                ),
               ),
               TextButton(
-                onPressed: () => AppTransitions.push(
+                onPressed: () => AppTransitions.pushReplacement(
                   context,
                   const LoginPage(),
                 ),
-                child: const Text('Login'),
+                style: TextButton.styleFrom(
+                  foregroundColor: accentColor,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                ),
+                child: Text(
+                  'Login',
+                  style: TextStyle(
+                    color: accentColor,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
               ),
             ],
           ),

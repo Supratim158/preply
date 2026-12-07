@@ -4,6 +4,8 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import '../../resume/components/glass_card.dart';
+import '../../../theme/app_colors.dart';
 
 class ProfileEditSheet extends StatefulWidget {
   final String name;
@@ -46,6 +48,10 @@ class _ProfileEditSheetState extends State<ProfileEditSheet> {
 
   XFile? _selectedImage;
   bool _saving = false;
+
+  Color get _accent => context.goldColor;
+  Color get _accentSoft =>
+      context.isDark ? AtsColors.goldSoft : const Color(0xFFD97706);
 
   @override
   void initState() {
@@ -214,6 +220,9 @@ class _ProfileEditSheetState extends State<ProfileEditSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = context.isDark;
+    final btnTextColor = isDark ? Colors.black87 : Colors.white;
+
     return DraggableScrollableSheet(
       initialChildSize: 0.88,
       minChildSize: 0.55,
@@ -222,21 +231,21 @@ class _ProfileEditSheetState extends State<ProfileEditSheet> {
       builder: (context, scrollController) {
         return ClipRRect(
           borderRadius: const BorderRadius.vertical(
-            top: Radius.circular(28),
+            top: Radius.circular(30),
           ),
           child: BackdropFilter(
             filter: ImageFilter.blur(
-              sigmaX: 20,
-              sigmaY: 20,
+              sigmaX: 18,
+              sigmaY: 18,
             ),
             child: Container(
               decoration: BoxDecoration(
-                color: const Color(0xFF171326).withOpacity(0.97),
+                color: context.sheetBg,
                 border: Border.all(
-                  color: Colors.white.withOpacity(0.12),
+                  color: context.sheetBorder,
                 ),
                 borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(28),
+                  top: Radius.circular(30),
                 ),
               ),
               child: Form(
@@ -244,38 +253,95 @@ class _ProfileEditSheetState extends State<ProfileEditSheet> {
                 child: ListView(
                   controller: scrollController,
                   padding: EdgeInsets.fromLTRB(
-                    20,
+                    22,
                     12,
-                    20,
+                    22,
                     MediaQuery.of(context).viewInsets.bottom + 28,
                   ),
                   children: [
+                    // ATS handle
                     Center(
                       child: Container(
                         width: 42,
                         height: 5,
                         decoration: BoxDecoration(
-                          color: Colors.white30,
-                          borderRadius: BorderRadius.circular(10),
+                          color: isDark
+                              ? Colors.white.withOpacity(0.28)
+                              : Colors.black.withOpacity(0.2),
+                          borderRadius: BorderRadius.circular(20),
                         ),
-                      ),
-                    ),
-
-                    const SizedBox(height: 20),
-
-                    const Text(
-                      'Edit Profile',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
                       ),
                     ),
 
                     const SizedBox(height: 22),
 
-                    // Profile picture
+                    // ATS-style header
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          width: 52,
+                          height: 52,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(16),
+                            gradient: const LinearGradient(
+                              colors: [AtsColors.goldSoft, AtsColors.gold],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: _accent.withOpacity(0.25),
+                                blurRadius: 18,
+                                offset: const Offset(0, 6),
+                              ),
+                            ],
+                          ),
+                          child: const Icon(
+                            Icons.badge_rounded,
+                            color: Colors.black87,
+                            size: 26,
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Edit Profile',
+                                style: TextStyle(
+                                  color: context.textPrimary,
+                                  fontSize: 21,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(height: 5),
+                              Text(
+                                'Update your personal info, education, and career details.',
+                                style: TextStyle(
+                                  color: context.textSecondary,
+                                  fontSize: 12.5,
+                                  height: 1.4,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Close',
+                          onPressed: () => Navigator.of(context).pop(),
+                          icon: Icon(
+                            Icons.close_rounded,
+                            color: context.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+
+                    const SizedBox(height: 24),
+
+                    // Profile picture with ATS gold glow
                     Center(
                       child: GestureDetector(
                         onTap: _pickImage,
@@ -287,9 +353,16 @@ class _ProfileEditSheetState extends State<ProfileEditSheet> {
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
                                 border: Border.all(
-                                  color: Colors.deepPurpleAccent,
-                                  width: 2,
+                                  color: _accent,
+                                  width: 2.2,
                                 ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: _accent.withOpacity(0.22),
+                                    blurRadius: 16,
+                                    spreadRadius: 2,
+                                  ),
+                                ],
                               ),
                               child: ClipOval(
                                 child: _selectedImage != null
@@ -323,14 +396,24 @@ class _ProfileEditSheetState extends State<ProfileEditSheet> {
                               right: 0,
                               child: Container(
                                 padding: const EdgeInsets.all(8),
-                                decoration: const BoxDecoration(
-                                  color: Colors.deepPurpleAccent,
+                                decoration: BoxDecoration(
+                                  gradient: const LinearGradient(
+                                    colors: [AtsColors.goldSoft, AtsColors.gold],
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                  ),
                                   shape: BoxShape.circle,
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: _accent.withOpacity(0.35),
+                                      blurRadius: 8,
+                                    ),
+                                  ],
                                 ),
                                 child: const Icon(
                                   Icons.camera_alt_rounded,
-                                  size: 18,
-                                  color: Colors.white,
+                                  size: 16,
+                                  color: Colors.black87,
                                 ),
                               ),
                             ),
@@ -341,18 +424,22 @@ class _ProfileEditSheetState extends State<ProfileEditSheet> {
 
                     const SizedBox(height: 8),
 
-                    const Text(
+                    Text(
                       'Tap to change profile picture',
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        color: Colors.white54,
+                        color: context.textMuted,
                         fontSize: 12,
                       ),
                     ),
 
                     const SizedBox(height: 24),
 
-                    _heading('Personal Information'),
+                    _sectionTitle(
+                      icon: Icons.person_outline_rounded,
+                      title: 'Personal Information',
+                      subtitle: 'Basic contact details for your profile.',
+                    ),
 
                     const SizedBox(height: 12),
 
@@ -375,7 +462,11 @@ class _ProfileEditSheetState extends State<ProfileEditSheet> {
 
                     const SizedBox(height: 22),
 
-                    _heading('Education'),
+                    _sectionTitle(
+                      icon: Icons.school_outlined,
+                      title: 'Education',
+                      subtitle: 'Your academic background and degrees.',
+                    ),
 
                     const SizedBox(height: 12),
 
@@ -428,7 +519,11 @@ class _ProfileEditSheetState extends State<ProfileEditSheet> {
 
                     const SizedBox(height: 22),
 
-                    _heading('Experience'),
+                    _sectionTitle(
+                      icon: Icons.work_outline_rounded,
+                      title: 'Experience',
+                      subtitle: 'Work history and project experience.',
+                    ),
 
                     const SizedBox(height: 12),
 
@@ -479,9 +574,13 @@ class _ProfileEditSheetState extends State<ProfileEditSheet> {
 
                     const SizedBox(height: 22),
 
-                    _heading('Skills'),
+                    _sectionTitle(
+                      icon: Icons.auto_awesome_rounded,
+                      title: 'Skills & Proficiencies',
+                      subtitle: 'Technical skills, separated by commas.',
+                    ),
 
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 12),
 
                     _field(
                       'Skills separated by commas',
@@ -490,35 +589,60 @@ class _ProfileEditSheetState extends State<ProfileEditSheet> {
                       hint: 'Flutter, Dart, Node.js, MongoDB',
                     ),
 
-                    const SizedBox(height: 28),
+                    const SizedBox(height: 26),
 
+                    // ATS styled Save button
                     SizedBox(
                       height: 52,
-                      child: ElevatedButton(
-                        onPressed: _saving ? null : _save,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.deepPurpleAccent,
-                          foregroundColor: Colors.white,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16),
-                          ),
+                      width: double.infinity,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: isDark
+                              ? const LinearGradient(
+                                  colors: [AtsColors.goldSoft, AtsColors.gold],
+                                )
+                              : const LinearGradient(
+                                  colors: [Color(0xFFD97706), Color(0xFFB45309)],
+                                ),
+                          borderRadius: BorderRadius.circular(16),
+                          boxShadow: [
+                            BoxShadow(
+                              color: _accent.withOpacity(0.25),
+                              blurRadius: 15,
+                              offset: const Offset(0, 5),
+                            ),
+                          ],
                         ),
-                        child: _saving
-                            ? const SizedBox(
-                                width: 22,
-                                height: 22,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: Colors.white,
+                        child: ElevatedButton(
+                          onPressed: _saving ? null : _save,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.transparent,
+                            disabledBackgroundColor: Colors.transparent,
+                            shadowColor: Colors.transparent,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                          ),
+                          child: _saving
+                              ? SizedBox(
+                                  width: 22,
+                                  height: 22,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2.2,
+                                    valueColor: AlwaysStoppedAnimation<Color>(
+                                      btnTextColor,
+                                    ),
+                                  ),
+                                )
+                              : Text(
+                                  'Save Changes',
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w600,
+                                    color: btnTextColor,
+                                  ),
                                 ),
-                              )
-                            : const Text(
-                                'Save Changes',
-                                style: TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
+                        ),
                       ),
                     ),
 
@@ -535,23 +659,50 @@ class _ProfileEditSheetState extends State<ProfileEditSheet> {
 
   Widget _fallbackAvatar() {
     return Container(
-      color: Colors.deepPurple.withOpacity(0.2),
-      child: const Icon(
+      color: _accent.withOpacity(0.12),
+      child: Icon(
         Icons.person,
         size: 48,
-        color: Colors.white,
+        color: _accent,
       ),
     );
   }
 
-  Widget _heading(String text) {
-    return Text(
-      text,
-      style: const TextStyle(
-        color: Colors.white,
-        fontSize: 16,
-        fontWeight: FontWeight.w600,
-      ),
+  Widget _sectionTitle({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+  }) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, color: _accent, size: 20),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: TextStyle(
+                  color: context.textPrimary,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                subtitle,
+                style: TextStyle(
+                  color: context.textSecondary,
+                  fontSize: 11.5,
+                  height: 1.4,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
@@ -581,39 +732,40 @@ class _ProfileEditSheetState extends State<ProfileEditSheet> {
                     return null;
                   }
                 : null),
-        style: const TextStyle(
-          color: Colors.white,
+        style: TextStyle(
+          color: context.textPrimary,
           fontSize: 14,
         ),
         decoration: InputDecoration(
           labelText: label,
           hintText: hint,
-          labelStyle: const TextStyle(color: Colors.white60),
-          hintStyle: const TextStyle(color: Colors.white30),
+          labelStyle: TextStyle(color: context.textSecondary, fontSize: 13),
+          hintStyle: TextStyle(color: context.textMuted, fontSize: 12),
           filled: true,
-          fillColor: Colors.white.withOpacity(0.04),
+          fillColor: context.innerCardBg,
           contentPadding: const EdgeInsets.symmetric(
             horizontal: 14,
             vertical: 14,
           ),
           enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(16),
             borderSide: BorderSide(
-              color: Colors.white.withOpacity(0.12),
+              color: context.innerCardBorder,
             ),
           ),
           focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: const BorderSide(
-              color: Colors.deepPurpleAccent,
+            borderRadius: BorderRadius.circular(16),
+            borderSide: BorderSide(
+              color: _accent,
+              width: 1.3,
             ),
           ),
           errorBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(16),
             borderSide: const BorderSide(color: Colors.redAccent),
           ),
           focusedErrorBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(16),
             borderSide: const BorderSide(color: Colors.redAccent),
           ),
         ),
@@ -630,10 +782,10 @@ class _ProfileEditSheetState extends State<ProfileEditSheet> {
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.035),
+        color: context.innerCardBg,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: Colors.white.withOpacity(0.10),
+          color: context.innerCardBorder,
         ),
       ),
       child: Column(
@@ -643,8 +795,8 @@ class _ProfileEditSheetState extends State<ProfileEditSheet> {
               Expanded(
                 child: Text(
                   title,
-                  style: const TextStyle(
-                    color: Colors.deepPurpleAccent,
+                  style: TextStyle(
+                    color: _accentSoft,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -653,7 +805,7 @@ class _ProfileEditSheetState extends State<ProfileEditSheet> {
                 onPressed: onRemove,
                 icon: const Icon(
                   Icons.delete_outline_rounded,
-                  color: Colors.redAccent,
+                  color: Color(0xFFEF4444),
                 ),
                 tooltip: 'Remove entry',
               ),
@@ -668,16 +820,17 @@ class _ProfileEditSheetState extends State<ProfileEditSheet> {
   Widget _addButton(String label, VoidCallback onTap) {
     return OutlinedButton.icon(
       onPressed: onTap,
-      icon: const Icon(Icons.add_rounded),
+      icon: const Icon(Icons.add_rounded, size: 18),
       label: Text(label),
       style: OutlinedButton.styleFrom(
-        foregroundColor: Colors.deepPurpleAccent,
+        foregroundColor: _accentSoft,
         side: BorderSide(
-          color: Colors.deepPurpleAccent.withOpacity(0.5),
+          color: _accent.withOpacity(0.5),
         ),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
         ),
+        padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 16),
       ),
     );
   }

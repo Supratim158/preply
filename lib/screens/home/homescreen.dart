@@ -1,8 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:lottie/lottie.dart';
+import 'package:preply/screens/home/chatbot/chatbot.dart';
 import 'package:preply/screens/home/components/action_glass_card.dart';
 import 'package:preply/screens/home/components/ai_career_insight.dart';
+import 'package:preply/screens/profile/services/profile_service.dart';
+import 'package:preply/screens/reminders/components/reminder_skeleton.dart';
+import 'package:preply/theme/app_colors.dart';
+import 'package:preply/widgets/glass_floating_button.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../services/ats_service.dart';
+import '../../services/interview_service.dart';
 import '../../services/in_app_notification_service.dart';
 import '../reminders/components/date_helpers.dart';
 import '../reminders/components/reminder.dart';
@@ -25,11 +33,39 @@ class Homescreen extends StatefulWidget {
 class _HomescreenState extends State<Homescreen> {
   List<Reminder> _reminders = [];
   bool _isLoading = true;
+  String _resumeScore = '--';
+  String _userName = '';
+  String _aiCareerInsight =
+      "Take mock interviews to generate personalized AI career insights and track role progress.";
+  String _interviewScore = '--';
+  int _interviewsPracticed = 0;
 
   @override
   void initState() {
     super.initState();
+    _fetchUserProfile();
     _fetchReminders();
+    _fetchResumeScore();
+    _fetchInterviewInsights();
+  }
+
+  Future<void> _fetchUserProfile() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final cachedName = prefs.getString('user_name');
+      if (cachedName != null && cachedName.trim().isNotEmpty && mounted) {
+        setState(() => _userName = cachedName.trim());
+      }
+
+      final profile = await ProfileService.getProfile();
+      final name = profile['name']?.toString().trim();
+      if (name != null && name.isNotEmpty) {
+        await prefs.setString('user_name', name);
+        if (mounted) {
+          setState(() => _userName = name);
+        }
+      }
+    } catch (_) {}
   }
 
   Future<void> _fetchReminders() async {
@@ -49,10 +85,83 @@ class _HomescreenState extends State<Homescreen> {
     }
   }
 
+  Future<void> _fetchResumeScore() async {
+    try {
+      final data = await AtsService.getLatestScore();
+      if (!mounted) return;
+      final score = data['atsScore'] ?? data['score'];
+      if (score != null) {
+        setState(() {
+          _resumeScore = score.toString();
+        });
+      }
+    } catch (_) {
+      // Silently fail – keep '--' as default
+    }
+  }
+
+  Future<void> _fetchInterviewInsights() async {
+    // 1. Fetch recent interview history for latest score and count
+    try {
+      final history = await InterviewService.getInterviewHistory();
+      if (!mounted) return;
+      final completed =
+          history.where((i) => i['status'] == 'completed').toList();
+      setState(() {
+        _interviewsPracticed = completed.length;
+        if (completed.isNotEmpty) {
+          final recent = completed.first;
+          final report = recent['finalReport'];
+          final score = report is Map ? report['overallScore'] : null;
+          if (score != null) {
+            _interviewScore = score.toString();
+          }
+        }
+      });
+    } catch (_) {}
+
+    // 2. Fetch AI career insights
+    try {
+      final data = await InterviewService.getAiInsights();
+      if (!mounted) return;
+      setState(() {
+        final insightText = data['insight'];
+        if (insightText != null && insightText.toString().trim().isNotEmpty) {
+          _aiCareerInsight = insightText.toString().trim();
+        }
+        // If interview history had no completed interviews, fall back to insights total
+        if (_interviewsPracticed == 0) {
+          final total = data['totalInterviews'];
+          if (total != null) {
+            _interviewsPracticed = (total as num).toInt();
+          }
+        }
+        if (_interviewScore == '--') {
+          final recentScore = data['recentScore'];
+          if (recentScore is num && recentScore > 0) {
+            _interviewScore = recentScore.round().toString();
+          }
+        }
+      });
+    } catch (_) {
+      // Silently fail – keep default
+    }
+  }
+
+  int get _remindersDone =>
+      _reminders.where((r) => r.isDone || r.status == 'done').length;
+
+  int get _totalReminders => _reminders.length;
+
   List<Reminder> get _upcomingReminders {
     // Only pending, non-cancelled reminders sorted ascending by dateTime
+    final now = DateTime.now();
     return _reminders
-        .where((r) => !r.isDone && r.status != 'cancelled')
+        .where((r) =>
+            !r.isDone &&
+            r.status != 'cancelled' &&
+            r.status != 'missed' &&
+            r.dateTime.isAfter(now))
         .toList()
       ..sort((a, b) => a.dateTime.compareTo(b.dateTime));
   }
@@ -72,11 +181,36 @@ class _HomescreenState extends State<Homescreen> {
 
   @override
   Widget build(BuildContext context) {
-    return RefreshIndicator(
-      color: const Color(0xFF8CB7FF),
-      backgroundColor: const Color(0xFF10131F),
-      onRefresh: _fetchReminders,
-      child: CustomScrollView(
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
+      floatingActionButton: Padding(
+        padding: const EdgeInsets.only(bottom: 90.0),
+        child: GlassFloatingButton(
+          type: FloatingButtonType.lottie,
+          lottiePath: 'assets/animations/ai_robot.json',
+          size: 65,
+          onPressed: () {
+            Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (context) => const ChatPage(),
+              ),
+            );
+          },
+        ),
+      ),
+      body: RefreshIndicator(
+        color: const Color(0xFF6C4DFF),
+        backgroundColor: context.refreshBg,
+        onRefresh: () async {
+          await Future.wait([
+            _fetchUserProfile(),
+            _fetchReminders(),
+            _fetchResumeScore(),
+            _fetchInterviewInsights(),
+          ]);
+        },
+        child: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
           SliverToBoxAdapter(
@@ -93,11 +227,13 @@ class _HomescreenState extends State<Homescreen> {
                   // Welcome heading
                   Row(
                     children: [
-                      const Flexible(
+                      Flexible(
                         child: Text(
-                          'Hello, Supratim',
+                          _userName.isNotEmpty
+                              ? 'Hello, $_userName'
+                              : 'Hello there',
                           style: TextStyle(
-                            color: Colors.white,
+                            color: context.textPrimary,
                             fontSize: 26,
                             fontWeight: FontWeight.bold,
                           ),
@@ -121,38 +257,43 @@ class _HomescreenState extends State<Homescreen> {
                   const SizedBox(height: 4),
 
                   // Subtitle
-                  const Text(
+                  Text(
                     "Let's prepare you for your next opportunity.",
                     style: TextStyle(
-                      color: Colors.white54,
+                      color: context.textSecondary,
                       fontSize: 16,
-                      fontWeight: FontWeight.bold,
+                      fontWeight: FontWeight.w500,
                     ),
                   ),
 
                   const SizedBox(height: 15),
 
                   // AI Career Insight
-                  const AICareerInsight(),
+                  AICareerInsight(
+                    insight: _aiCareerInsight, 
+                    onTap: () { 
+                      
+                    },),
 
                   const SizedBox(height: 15),
 
-                  // Progress cards
+                  // Progress cards (4 containers)
                   YourProgressCard(
-                    resumeScore: '--',
+                    resumeScore: _resumeScore,
                     onResumeTap: () {
                       widget.onNavigateTab(1);
                     },
-                    interviewScore: '--',
+                    interviewScore: _interviewScore,
                     onInterviewTap: () {
                       widget.onNavigateTab(2);
                     },
-                    skillsProgress: '--',
-                    onSkillsTap: () {
-                      widget.onNavigateTab(1);
+                    remindersDone: _remindersDone,
+                    totalReminders: _totalReminders,
+                    onApplicationsTap: () {
+                      widget.onNavigateTab(3);
                     },
-                    interviewsPracticed: 0,
-                    onPracticedTap: () {
+                    interviewsDone: _interviewsPracticed,
+                    onInterviewsDoneTap: () {
                       widget.onNavigateTab(2);
                     },
                   ),
@@ -163,20 +304,20 @@ class _HomescreenState extends State<Homescreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Row(
+                      Row(
                         children: [
                           Icon(
                             Icons.calendar_month_outlined,
                             size: 17,
-                            color: Colors.white,
+                            color: context.textPrimary,
                           ),
-                          SizedBox(width: 4),
+                          const SizedBox(width: 6),
                           Text(
                             "Upcoming Reminders",
                             style: TextStyle(
                               fontWeight: FontWeight.w700,
                               fontSize: 18,
-                              color: Colors.white,
+                              color: context.textPrimary,
                             ),
                           ),
                         ],
@@ -189,7 +330,8 @@ class _HomescreenState extends State<Homescreen> {
                           "View All Reminders",
                           style: TextStyle(
                             fontSize: 14,
-                            color: Colors.blueAccent,
+                            color: Color(0xFF38BDF8),
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ),
@@ -200,15 +342,7 @@ class _HomescreenState extends State<Homescreen> {
 
                   // Dynamic Upcoming Reminders from backend
                   if (_isLoading)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 24),
-                      child: Center(
-                        child: CircularProgressIndicator(
-                          color: Color(0xFF8CB7FF),
-                          strokeWidth: 2,
-                        ),
-                      ),
-                    )
+                    const ReminderSkeleton()
                   else if (_upcomingReminders.isEmpty)
                     GestureDetector(
                       onTap: () {
@@ -218,53 +352,69 @@ class _HomescreenState extends State<Homescreen> {
                         width: double.infinity,
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.04),
+                          color: context.cardBg,
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(
-                            color: Colors.white.withOpacity(0.1),
+                            color: context.cardBorder,
                           ),
+                          boxShadow: context.isDark
+                              ? null
+                              : [
+                                  BoxShadow(
+                                    color: const Color(0xFF64748B)
+                                        .withOpacity(0.06),
+                                    blurRadius: 16,
+                                    offset: const Offset(0, 4),
+                                  ),
+                                ],
                         ),
                         child: Row(
                           children: [
                             Container(
                               padding: const EdgeInsets.all(10),
                               decoration: BoxDecoration(
-                                color: const Color(0xFF182441),
+                                color:
+                                    const Color(0xFF6C4DFF).withOpacity(0.12),
                                 borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: const Color(0xFF6C4DFF)
+                                      .withOpacity(0.24),
+                                ),
                               ),
                               child: const Icon(
                                 Icons.event_available_rounded,
-                                color: Color(0xFF8CB7FF),
+                                color: Color(0xFF6C4DFF),
                                 size: 22,
                               ),
                             ),
                             const SizedBox(width: 14),
-                            const Expanded(
+                            Expanded(
                               child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
+                                crossAxisAlignment:
+                                    CrossAxisAlignment.start,
                                 children: [
                                   Text(
                                     'No upcoming reminders',
                                     style: TextStyle(
-                                      color: Colors.white,
+                                      color: context.textPrimary,
                                       fontSize: 15,
                                       fontWeight: FontWeight.w600,
                                     ),
                                   ),
-                                  SizedBox(height: 3),
+                                  const SizedBox(height: 3),
                                   Text(
                                     'Tap here to add a new reminder',
                                     style: TextStyle(
-                                      color: Colors.white54,
+                                      color: context.textSecondary,
                                       fontSize: 12,
                                     ),
                                   ),
                                 ],
                               ),
                             ),
-                            const Icon(
+                            Icon(
                               Icons.arrow_forward_ios_rounded,
-                              color: Colors.white38,
+                              color: context.textMuted,
                               size: 14,
                             ),
                           ],
@@ -279,7 +429,8 @@ class _HomescreenState extends State<Homescreen> {
                             description: r.note.isNotEmpty
                                 ? r.note
                                 : 'Scheduled for ${_formatReminderTime(r.dateTime)}',
-                            reminderTime: _formatReminderTime(r.dateTime),
+                            reminderTime:
+                                _formatReminderTime(r.dateTime),
                             icon: Icons.event_note_rounded,
                             onTap: () {
                               widget.onNavigateTab(3);
@@ -289,12 +440,12 @@ class _HomescreenState extends State<Homescreen> {
 
                   const SizedBox(height: 15),
 
-                  const Text(
+                  Text(
                     "Quick Actions",
                     style: TextStyle(
                       fontWeight: FontWeight.w700,
                       fontSize: 20,
-                      color: Colors.white,
+                      color: context.textPrimary,
                     ),
                   ),
 
@@ -338,6 +489,7 @@ class _HomescreenState extends State<Homescreen> {
           ),
         ],
       ),
+    ),
     );
   }
 }

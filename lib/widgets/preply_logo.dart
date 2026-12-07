@@ -13,32 +13,25 @@ class PreplyLogo extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Container(
+        Image.asset(
+          'assets/images/logo.png',
           width: size,
           height: size,
-          decoration: BoxDecoration(
-            gradient: AppColors.brandGradient,
-            borderRadius: BorderRadius.circular(size * 0.32),
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.primary.withOpacity(0.35),
-                blurRadius: 12,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: Icon(
+          fit: BoxFit.contain,
+          errorBuilder: (_, __, ___) => Icon(
             Icons.auto_awesome_rounded,
-            color: Colors.white,
-            size: size * 0.55,
+            size: size * 0.8,
+            color: context.textPrimary,
           ),
         ),
         const SizedBox(width: 10),
         Text(
-          'Preply',
+          'P R Ξ P L Y',
           style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                fontSize: size * 0.6,
+                fontSize: size * 0.58,
                 fontWeight: FontWeight.w800,
+                letterSpacing: 1.0,
+                color: context.textPrimary,
               ),
         ),
       ],

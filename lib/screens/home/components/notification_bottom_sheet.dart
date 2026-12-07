@@ -1,6 +1,7 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import '../../../services/in_app_notification_service.dart';
+import '../../../theme/app_colors.dart';
 
 class NotificationBottomSheet extends StatefulWidget {
   final ValueChanged<String?>? onOpenReminder;
@@ -87,12 +88,12 @@ class _NotificationBottomSheetState extends State<NotificationBottomSheet> {
             filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
             child: Container(
               decoration: BoxDecoration(
-                color: const Color(0xFF10162A).withOpacity(0.97),
+                color: context.sheetBg,
                 borderRadius: const BorderRadius.vertical(
                   top: Radius.circular(28),
                 ),
                 border: Border.all(
-                  color: Colors.white.withOpacity(0.12),
+                  color: context.sheetBorder,
                   width: 1,
                 ),
               ),
@@ -106,7 +107,7 @@ class _NotificationBottomSheetState extends State<NotificationBottomSheet> {
                       width: 44,
                       height: 5,
                       decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.3),
+                        color: context.isDark ? Colors.white.withOpacity(0.3) : Colors.black.withOpacity(0.2),
                         borderRadius: BorderRadius.circular(10),
                       ),
                     ),
@@ -136,11 +137,11 @@ class _NotificationBottomSheetState extends State<NotificationBottomSheet> {
                                 ),
                               ),
                               const SizedBox(width: 8),
-                              const Flexible(
+                              Flexible(
                                 child: Text(
                                   'Notifications',
                                   style: TextStyle(
-                                    color: Colors.white,
+                                    color: context.textPrimary,
                                     fontSize: 18,
                                     fontWeight: FontWeight.bold,
                                   ),
@@ -214,9 +215,9 @@ class _NotificationBottomSheetState extends State<NotificationBottomSheet> {
                               IconButton(
                                 padding: const EdgeInsets.all(4),
                                 constraints: const BoxConstraints(),
-                                icon: const Icon(
+                                icon: Icon(
                                   Icons.clear_all_rounded,
-                                  color: Colors.white60,
+                                  color: context.textSecondary,
                                   size: 20,
                                 ),
                                 tooltip: 'Clear all',
@@ -233,7 +234,7 @@ class _NotificationBottomSheetState extends State<NotificationBottomSheet> {
 
                   const SizedBox(height: 10),
                   Divider(
-                    color: Colors.white.withOpacity(0.08),
+                    color: context.dividerColor,
                     height: 1,
                   ),
 
@@ -247,7 +248,7 @@ class _NotificationBottomSheetState extends State<NotificationBottomSheet> {
                           )
                         : RefreshIndicator(
                             color: const Color(0xFF818CF8),
-                            backgroundColor: const Color(0xFF1B2031),
+                            backgroundColor: context.refreshBg,
                             onRefresh: _loadNotifications,
                             child: notifications.isEmpty
                                 ? _buildEmptyState()
@@ -290,20 +291,20 @@ class _NotificationBottomSheetState extends State<NotificationBottomSheet> {
               Container(
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.04),
+                  color: context.isDark ? Colors.white.withOpacity(0.04) : Colors.black.withOpacity(0.04),
                   shape: BoxShape.circle,
                 ),
                 child: Icon(
                   Icons.notifications_off_outlined,
                   size: 48,
-                  color: Colors.white.withOpacity(0.4),
+                  color: context.textMuted,
                 ),
               ),
               const SizedBox(height: 16),
-              const Text(
+              Text(
                 'No notifications yet',
                 style: TextStyle(
-                  color: Colors.white,
+                  color: context.textPrimary,
                   fontSize: 17,
                   fontWeight: FontWeight.w600,
                 ),
@@ -313,7 +314,7 @@ class _NotificationBottomSheetState extends State<NotificationBottomSheet> {
                 "You're all caught up with your reminders and alerts.",
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  color: Colors.white.withOpacity(0.5),
+                  color: context.textSecondary,
                   fontSize: 13,
                 ),
               ),
@@ -370,13 +371,17 @@ class _NotificationBottomSheetState extends State<NotificationBottomSheet> {
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             color: item.isRead
-                ? Colors.white.withOpacity(0.035)
-                : const Color(0xFF6366F1).withOpacity(0.12),
+                ? (context.isDark
+                    ? Colors.white.withOpacity(0.035)
+                    : Colors.black.withOpacity(0.03))
+                : (context.isDark
+                    ? const Color(0xFF6366F1).withOpacity(0.12)
+                    : const Color(0xFF6366F1).withOpacity(0.08)),
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
               color: item.isRead
-                  ? Colors.white.withOpacity(0.08)
-                  : const Color(0xFF818CF8).withOpacity(0.3),
+                  ? context.cardBorder
+                  : const Color(0xFF818CF8).withOpacity(0.35),
               width: 1,
             ),
           ),
@@ -389,8 +394,12 @@ class _NotificationBottomSheetState extends State<NotificationBottomSheet> {
                 height: 40,
                 decoration: BoxDecoration(
                   color: item.isRead
-                      ? const Color(0xFF1B243B)
-                      : const Color(0xFF4F46E5).withOpacity(0.3),
+                      ? (context.isDark
+                          ? const Color(0xFF1B243B)
+                          : const Color(0xFFE2E8F0))
+                      : (context.isDark
+                          ? const Color(0xFF4F46E5).withOpacity(0.3)
+                          : const Color(0xFF6366F1).withOpacity(0.15)),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Icon(
@@ -398,8 +407,10 @@ class _NotificationBottomSheetState extends State<NotificationBottomSheet> {
                       ? Icons.alarm_rounded
                       : Icons.campaign_rounded,
                   color: item.isRead
-                      ? const Color(0xFF94A3B8)
-                      : const Color(0xFF818CF8),
+                      ? (context.isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B))
+                      : const Color(0xFF6366F1),
                   size: 20,
                 ),
               ),
@@ -417,7 +428,7 @@ class _NotificationBottomSheetState extends State<NotificationBottomSheet> {
                           child: Text(
                             item.title,
                             style: TextStyle(
-                              color: Colors.white,
+                              color: context.textPrimary,
                               fontSize: 15,
                               fontWeight: item.isRead
                                   ? FontWeight.w500
@@ -438,7 +449,7 @@ class _NotificationBottomSheetState extends State<NotificationBottomSheet> {
                             child: Text(
                               offsetText,
                               style: const TextStyle(
-                                color: Color(0xFFA5B4FC),
+                                color: Color(0xFF818CF8),
                                 fontSize: 10,
                                 fontWeight: FontWeight.w500,
                               ),
@@ -462,7 +473,7 @@ class _NotificationBottomSheetState extends State<NotificationBottomSheet> {
                     Text(
                       item.body,
                       style: TextStyle(
-                        color: Colors.white.withOpacity(0.68),
+                        color: context.textSecondary,
                         fontSize: 13,
                         height: 1.35,
                       ),
@@ -473,7 +484,7 @@ class _NotificationBottomSheetState extends State<NotificationBottomSheet> {
                         Text(
                           _formatTime(item.timestamp),
                           style: TextStyle(
-                            color: Colors.white.withOpacity(0.4),
+                            color: context.textMuted,
                             fontSize: 11,
                           ),
                         ),
@@ -483,7 +494,7 @@ class _NotificationBottomSheetState extends State<NotificationBottomSheet> {
                           Text(
                             '•  ${item.reminderDate} ${item.reminderTime}',
                             style: TextStyle(
-                              color: Colors.white.withOpacity(0.35),
+                              color: context.textMuted,
                               fontSize: 11,
                             ),
                           ),

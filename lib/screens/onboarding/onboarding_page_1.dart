@@ -23,8 +23,8 @@ class OnboardingPage1 extends StatelessWidget {
       title: 'Your AI Career Assistant',
       description: 'Analyze your resume, improve your skills and prepare '
           'for interviews.',
-      // Skip jumps straight to page 3.
-      onSkip: () => AppTransitions.push(
+      // Skip jumps straight to page 3 via pushReplacement so user cannot go back
+      onSkip: () => AppTransitions.pushReplacement(
         context,
         const OnboardingPage3(previousIndex: 0),
       ),
@@ -32,7 +32,7 @@ class OnboardingPage1 extends StatelessWidget {
         text: 'Next',
         icon: Icons.arrow_forward_rounded,
         iconAtEnd: true,
-        onPressed: () => AppTransitions.push(
+        onPressed: () => AppTransitions.pushReplacement(
           context,
           const OnboardingPage2(),
         ),

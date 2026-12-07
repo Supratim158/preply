@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../theme/app_colors.dart';
 import 'calendar_day_cell.dart';
 import 'date_helpers.dart';
 
@@ -45,22 +46,22 @@ class _MonthCalendarState extends State<MonthCalendar> {
           Row(
             children: [
               IconButton(
-                icon: const Icon(Icons.chevron_left, color: Colors.white),
+                icon: Icon(Icons.chevron_left, color: context.textPrimary),
                 onPressed: () => _changeMonth(-1),
               ),
               Expanded(
                 child: Text(
                   '${kMonths[_month.month - 1]} ${_month.year}',
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: context.textPrimary,
                     fontSize: 16,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
               IconButton(
-                icon: const Icon(Icons.chevron_right, color: Colors.white),
+                icon: Icon(Icons.chevron_right, color: context.textPrimary),
                 onPressed: () => _changeMonth(1),
               ),
             ],
@@ -72,8 +73,8 @@ class _MonthCalendarState extends State<MonthCalendar> {
                   child: Center(
                     child: Text(
                       l,
-                      style: const TextStyle(
-                        color: Colors.white54,
+                      style: TextStyle(
+                        color: context.textSecondary,
                         fontWeight: FontWeight.w600,
                       ),
                     ),

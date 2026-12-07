@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../theme/app_colors.dart';
 
 /// Tappable row used for picking date / time in the add-reminder page.
 class DateTimeField extends StatelessWidget {
@@ -21,18 +22,19 @@ class DateTimeField extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
         decoration: BoxDecoration(
-          color: Colors.white.withOpacity(0.08),
+          color: context.innerCardBg,
           borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: context.innerCardBorder),
         ),
         child: Row(
           children: [
-            Icon(icon, color: Colors.white70),
+            Icon(icon, color: context.textSecondary),
             const SizedBox(width: 14),
             Expanded(
               child: Text(label,
-                  style: const TextStyle(color: Colors.white, fontSize: 15)),
+                  style: TextStyle(color: context.textPrimary, fontSize: 15)),
             ),
-            const Icon(Icons.chevron_right, color: Colors.white38),
+            Icon(Icons.chevron_right, color: context.textMuted),
           ],
         ),
       ),

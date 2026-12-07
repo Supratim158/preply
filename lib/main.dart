@@ -7,6 +7,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'firebase_options.dart';
 import 'package:preply/screens/splash/loading_screen.dart';
 import 'package:preply/theme/app_theme.dart';
+import 'package:preply/theme/theme_controller.dart';
 
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(
@@ -40,6 +41,8 @@ void main() async {
     debugPrint("Failed to load .env: $e");
   }
 
+  await ThemeController.instance.initialize();
+
   final prefs = await SharedPreferences.getInstance();
   final token = prefs.getString('token');
 
@@ -54,14 +57,19 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      navigatorKey: navigatorKey,
-      title: 'Preply',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.light,
-      darkTheme: AppTheme.dark,
-      themeMode: ThemeMode.system,
-      home: LoadingScreen(token: token),
+    return ListenableBuilder(
+      listenable: ThemeController.instance,
+      builder: (context, _) {
+        return MaterialApp(
+          navigatorKey: navigatorKey,
+          title: 'Preply',
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.light,
+          darkTheme: AppTheme.dark,
+          themeMode: ThemeController.instance.themeMode,
+          home: LoadingScreen(token: token),
+        );
+      },
     );
   }
 }

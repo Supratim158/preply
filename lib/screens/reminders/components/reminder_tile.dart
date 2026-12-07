@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:preply/screens/reminders/components/reminder.dart';
+import 'package:preply/theme/app_colors.dart';
 
 import 'date_helpers.dart';
 
@@ -42,10 +43,10 @@ class ReminderTile extends StatelessWidget {
         margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
-          color: Colors.white.withOpacity(0.08),
+          color: context.cardBg,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: done ? Colors.white10 : Colors.white12,
+            color: context.cardBorder,
           ),
         ),
         child: Row(
@@ -72,7 +73,7 @@ class ReminderTile extends StatelessWidget {
                   Text(
                     reminder.title,
                     style: TextStyle(
-                      color: done ? Colors.white38 : Colors.white,
+                      color: done ? context.textMuted : context.textPrimary,
                       fontSize: 16,
                       fontWeight: FontWeight.w600,
                       decoration: done ? TextDecoration.lineThrough : null,
@@ -85,8 +86,8 @@ class ReminderTile extends StatelessWidget {
                         reminder.note,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Colors.white54,
+                        style: TextStyle(
+                          color: context.textSecondary,
                           fontSize: 13,
                         ),
                       ),
@@ -97,13 +98,13 @@ class ReminderTile extends StatelessWidget {
                       Icon(
                         isToday ? Icons.access_time : Icons.event_outlined,
                         size: 13,
-                        color: Colors.white54,
+                        color: context.textMuted,
                       ),
                       const SizedBox(width: 4),
                       Text(
                         dateStr,
-                        style: const TextStyle(
-                          color: Colors.white60,
+                        style: TextStyle(
+                          color: context.textSecondary,
                           fontSize: 12,
                           fontWeight: FontWeight.w500,
                         ),
@@ -135,16 +136,16 @@ class ReminderTile extends StatelessWidget {
               ),
             ),
             PopupMenuButton<String>(
-              icon: const Icon(
+              icon: Icon(
                 Icons.more_vert,
-                color: Colors.white70,
+                color: context.textSecondary,
                 size: 20,
               ),
-              color: const Color(0xFF1E2230),
+              color: context.sheetBg,
               elevation: 8,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
-                side: const BorderSide(color: Colors.white12),
+                side: BorderSide(color: context.sheetBorder),
               ),
               onSelected: (value) {
                 if (value == 'done') {
@@ -154,29 +155,27 @@ class ReminderTile extends StatelessWidget {
                 }
               },
               itemBuilder: (context) => [
-                PopupMenuItem<String>(
-                  value: 'done',
-                  child: Row(
-                    children: [
-                      Icon(
-                        done
-                            ? Icons.undo_rounded
-                            : Icons.check_circle_outline_rounded,
-                        color:
-                            done ? Colors.amberAccent : const Color(0xFF4C8DF6),
-                        size: 18,
-                      ),
-                      const SizedBox(width: 10),
-                      Text(
-                        done ? 'Mark Undone' : 'Done',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 14,
+                if (!done)
+                  PopupMenuItem<String>(
+                    value: 'done',
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.check_circle_outline_rounded,
+                          color: Color(0xFF4C8DF6),
+                          size: 18,
                         ),
-                      ),
-                    ],
+                        const SizedBox(width: 10),
+                        Text(
+                          'Done',
+                          style: TextStyle(
+                            color: context.textPrimary,
+                            fontSize: 14,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
                 const PopupMenuItem<String>(
                   value: 'delete',
                   child: Row(

@@ -6,6 +6,10 @@ class Reminder {
   final bool isDone;
   final String status;
 
+  bool get isMissed =>
+      !isDone &&
+      (status.toLowerCase() == 'missed' || dateTime.isBefore(DateTime.now()));
+
   const Reminder({
     required this.id,
     required this.title,

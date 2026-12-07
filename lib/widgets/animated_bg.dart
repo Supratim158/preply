@@ -2,54 +2,92 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 class AnimatedBackground extends StatefulWidget {
+  final Widget? child;
+  final List<Color>? baseColors;
+  final List<Color>? blobColors;
+  final List<Color>? lineColors;
+  final int blobCount;
+  final double? blobOpacity;
+  final double blur;
+  final int speed;
+  final double? lineOpacity;
+  final bool touchLines;
+  final bool? isLight;
+
   const AnimatedBackground({
     super.key,
     this.child,
-    this.baseColors = const [
-      Color(0xFF000104),
-      Color(0xFF03060C),
-      Color(0xFF060B16),
-    ],
-    this.blobColors = const [
-      Color(0xFF0A4F4F),
-      Color(0xFF2E1B52),
-      Color(0xFF551D3C),
-      Color(0xFF14325C),
-    ],
-    this.lineColors = const [
-      Color(0xFF8FEAFF),
-      Color(0xFFC9AEFF),
-      Color(0xFFFFB8D6),
-      Color(0xFFFFD98A),
-      Color(0xFF9DFFC4),
-    ],
-    this.blobCount = 5,
-    this.blobOpacity = 0.3,
-    this.blur = 70,
+    this.baseColors,
+    this.blobColors,
+    this.lineColors,
+    this.blobCount = 1,
+    this.blobOpacity,
+    this.blur = 85,
     this.speed = 1,
-    this.lineOpacity = 0.10,
+    this.lineOpacity,
     this.touchLines = true,
+    this.isLight,
   });
 
-  final Widget? child;
-  final List<Color> baseColors;
-  final List<Color> blobColors;
-  final List<Color> lineColors;
-  final int blobCount;
-  final double blobOpacity;
-  final double blur;
-  final int speed;
-  final double lineOpacity;
-  final bool touchLines;
+  /// Dedicated constructor for explicit light mode styling
+  const AnimatedBackground.light({
+    super.key,
+    this.child,
+    this.baseColors = const [
+      Color(0xFFE2E8F0),
+      Color(0xFFD9E2EC),
+      Color(0xFFE2E8F0),
+    ],
+    this.blobColors = const [
+      Color(0xFF6366F1),
+      Color(0xFF7C3AED),
+    ],
+    this.lineColors = const [
+      Color(0xFF6366F1),
+      Color(0xFF8B5CF6),
+      Color(0xFF7C3AED),
+    ],
+    this.blobCount = 1,
+    this.blobOpacity = 0.38,
+    this.blur = 80,
+    this.speed = 1,
+    this.lineOpacity = 0.16,
+    this.touchLines = true,
+  }) : isLight = true;
+
+  /// Dedicated constructor for explicit dark mode styling
+  const AnimatedBackground.dark({
+    super.key,
+    this.child,
+    this.baseColors = const [
+      Color(0xFF000000),
+      Color(0xFF000000),
+      Color(0xFF000000),
+    ],
+    this.blobColors = const [
+      Color(0xFFFFF1C2),
+    ],
+    this.lineColors = const [
+      Color(0xFFFFD98A),
+      Color(0xFFFFE7AD),
+      Color(0xFFFFF1C2),
+    ],
+    this.blobCount = 1,
+    this.blobOpacity = 0.13,
+    this.blur = 85,
+    this.speed = 1,
+    this.lineOpacity = 0.16,
+    this.touchLines = true,
+  }) : isLight = false;
 
   @override
-  State<AnimatedBackground> createState() =>
-      _AnimatedBackgroundState();
+  State<AnimatedBackground> createState() => _AnimatedBackgroundState();
 }
 
 class _AnimatedBackgroundState extends State<AnimatedBackground>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
+
   final Stopwatch _clock = Stopwatch()..start();
   final math.Random _rnd = math.Random();
 
@@ -63,6 +101,8 @@ class _AnimatedBackgroundState extends State<AnimatedBackground>
   static const int _maxLines = 60;
   static const int _lifeMs = 1300;
 
+  bool? _cachedIsDark;
+
   @override
   void initState() {
     super.initState();
@@ -74,92 +114,98 @@ class _AnimatedBackgroundState extends State<AnimatedBackground>
       ..addListener(_prune)
       ..repeat();
 
-    _generate();
+    _generate(true);
   }
 
-  @override
-  void didUpdateWidget(covariant AnimatedBackground oldWidget) {
-    super.didUpdateWidget(oldWidget);
-
-    if (oldWidget.blobCount != widget.blobCount ||
-        oldWidget.blobColors != widget.blobColors) {
-      _generate();
-    }
-  }
-
-  void _generate() {
+  void _generate(bool isDark) {
     final rnd = math.Random(7);
+
+    final colors = widget.blobColors ??
+        (isDark
+            ? const [Color(0xFFFFF1C2)]
+            : const [Color(0xFF6366F1), Color(0xFF7C3AED)]);
 
     _blobs = List.generate(widget.blobCount, (i) {
       return _Blob(
-        color: widget.blobColors[i % widget.blobColors.length],
-        centerX: 0.15 + rnd.nextDouble() * 0.7,
-        centerY: 0.15 + rnd.nextDouble() * 0.7,
-        radiusX: 0.10 + rnd.nextDouble() * 0.20,
-        radiusY: 0.10 + rnd.nextDouble() * 0.20,
-        size: 0.25 + rnd.nextDouble() * 0.25,
+        color: colors[i % colors.length],
+        centerX: 0.5,
+        centerY: 0.5,
+        radiusX: 0.20 + rnd.nextDouble() * 0.10,
+        radiusY: 0.20 + rnd.nextDouble() * 0.10,
+        size: 0.35 + rnd.nextDouble() * 0.10,
         phase: rnd.nextDouble() * math.pi * 2,
-        cycles: 1 + rnd.nextInt(3),
+        cycles: 1,
       );
     });
   }
 
   void _prune() {
     final now = _clock.elapsedMilliseconds;
-    _lines.removeWhere((line) => now - line.birthMs > _lifeMs);
+
+    _lines.removeWhere(
+      (line) => now - line.birthMs > _lifeMs,
+    );
   }
 
-  Color _nextColor() {
-    final color =
-    widget.lineColors[_colorIndex % widget.lineColors.length];
-    _colorIndex++;
-    return color;
-  }
+  bool get _reduceMotion => false;
 
   void _addLine(
-      Offset origin,
-      Offset direction, {
-        double extraSpeed = 0,
-      }) {
+    Offset position,
+    Offset direction, {
+    double extraSpeed = 0,
+    required List<Color> colors,
+  }) {
     if (_lines.length >= _maxLines) {
       _lines.removeAt(0);
     }
 
+    final color = colors[_colorIndex % colors.length];
+    _colorIndex++;
+
+    final speed = (60.0 + _rnd.nextDouble() * 80.0) + extraSpeed;
+    final length = 40.0 + _rnd.nextDouble() * 50.0;
+    final width = 1.0 + _rnd.nextDouble() * 1.0;
+
     _lines.add(
       _Line(
-        origin: origin,
+        origin: position,
         dir: direction,
-        speed: 160 + extraSpeed + _rnd.nextDouble() * 90,
-        length: 65 + _rnd.nextDouble() * 45,
-        width: 1.0,
+        speed: speed,
+        length: length,
+        width: width,
         birthMs: _clock.elapsedMilliseconds,
-        color: _nextColor(),
+        color: color,
       ),
     );
   }
 
-  bool get _reduceMotion =>
-      MediaQuery.of(context).disableAnimations;
-
-  // One line when the user taps.
-  void _onDown(PointerDownEvent event) {
+  void _onDown(PointerDownEvent event, List<Color> colors) {
     if (!widget.touchLines || _reduceMotion) return;
 
     _lastSpawn[event.pointer] = event.localPosition;
 
-    final angle = _rnd.nextDouble() * math.pi * 2;
+    for (int i = 0; i < 3; i++) {
+      final angle = _rnd.nextDouble() * math.pi * 2;
 
-    _addLine(
-      event.localPosition,
-      Offset(math.cos(angle), math.sin(angle)),
-    );
+      final dir = Offset(
+        math.cos(angle),
+        math.sin(angle),
+      );
+
+      _addLine(
+        event.localPosition,
+        dir,
+        extraSpeed: 40,
+        colors: colors,
+      );
+    }
   }
 
-  // One line along the direction of finger movement.
-  void _onMove(PointerMoveEvent event) {
+  void _onMove(PointerMoveEvent event, List<Color> colors) {
     if (!widget.touchLines || _reduceMotion) return;
 
     final last = _lastSpawn[event.pointer] ?? event.localPosition;
+
     final delta = event.localPosition - last;
     final distance = delta.distance;
 
@@ -171,6 +217,7 @@ class _AnimatedBackgroundState extends State<AnimatedBackground>
       event.localPosition,
       direction,
       extraSpeed: distance * 6,
+      colors: colors,
     );
 
     _lastSpawn[event.pointer] = event.localPosition;
@@ -197,10 +244,52 @@ class _AnimatedBackgroundState extends State<AnimatedBackground>
       _controller.repeat();
     }
 
+    final isDark = widget.isLight == true
+        ? false
+        : (widget.isLight == false
+            ? true
+            : Theme.of(context).brightness == Brightness.dark);
+
+    if (_cachedIsDark != isDark) {
+      _cachedIsDark = isDark;
+      _generate(isDark);
+    }
+
+    final resolvedBaseColors = widget.baseColors ??
+        (isDark
+            ? const [
+                Color(0xFF000000),
+                Color(0xFF000000),
+                Color(0xFF000000),
+              ]
+            : const [
+                Color(0xFFE2E8F0),
+                Color(0xFFD9E2EC),
+                Color(0xFFE2E8F0),
+              ]);
+
+    final resolvedLineColors = widget.lineColors ??
+        (isDark
+            ? const [
+                Color(0xFFFFD98A),
+                Color(0xFFFFE7AD),
+                Color(0xFFFFF1C2),
+              ]
+            : const [
+                Color(0xFF6366F1),
+                Color(0xFF0EA5E9),
+                Color(0xFF8B5CF6),
+              ]);
+
+    final resolvedBlobOpacity =
+        widget.blobOpacity ?? (isDark ? 0.13 : 0.38);
+    final resolvedLineOpacity =
+        widget.lineOpacity ?? (isDark ? 0.16 : 0.16);
+
     return Listener(
       behavior: HitTestBehavior.translucent,
-      onPointerDown: _onDown,
-      onPointerMove: _onMove,
+      onPointerDown: (e) => _onDown(e, resolvedLineColors),
+      onPointerMove: (e) => _onMove(e, resolvedLineColors),
       onPointerUp: _onUp,
       onPointerCancel: _onUp,
       child: Stack(
@@ -214,14 +303,15 @@ class _AnimatedBackgroundState extends State<AnimatedBackground>
                   painter: _BackgroundPainter(
                     t: _controller.value,
                     speed: widget.speed.clamp(1, 8),
-                    baseColors: widget.baseColors,
+                    baseColors: resolvedBaseColors,
                     blobs: _blobs,
-                    blobOpacity: widget.blobOpacity,
+                    blobOpacity: resolvedBlobOpacity,
                     blur: widget.blur,
                     lines: _lines,
-                    lineOpacity: widget.lineOpacity,
+                    lineOpacity: resolvedLineOpacity,
                     nowMs: _clock.elapsedMilliseconds,
                     lifeMs: _lifeMs,
+                    isDark: isDark,
                   ),
                 );
               },
@@ -233,6 +323,10 @@ class _AnimatedBackgroundState extends State<AnimatedBackground>
     );
   }
 }
+
+// --------------------------------------------------
+// BLOB MODEL
+// --------------------------------------------------
 
 class _Blob {
   _Blob({
@@ -256,6 +350,10 @@ class _Blob {
   final int cycles;
 }
 
+// --------------------------------------------------
+// TOUCH LINE MODEL
+// --------------------------------------------------
+
 class _Line {
   _Line({
     required this.origin,
@@ -276,6 +374,10 @@ class _Line {
   final Color color;
 }
 
+// --------------------------------------------------
+// BACKGROUND PAINTER
+// --------------------------------------------------
+
 class _BackgroundPainter extends CustomPainter {
   _BackgroundPainter({
     required this.t,
@@ -288,6 +390,7 @@ class _BackgroundPainter extends CustomPainter {
     required this.lineOpacity,
     required this.nowMs,
     required this.lifeMs,
+    required this.isDark,
   });
 
   final double t;
@@ -300,12 +403,13 @@ class _BackgroundPainter extends CustomPainter {
   final double lineOpacity;
   final int nowMs;
   final int lifeMs;
+  final bool isDark;
 
   @override
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
 
-    // 1. Dark gradient background.
+    // 1. Base gradient
     canvas.drawRect(
       rect,
       Paint()
@@ -316,50 +420,60 @@ class _BackgroundPainter extends CustomPainter {
         ).createShader(rect),
     );
 
+    // 2. Animated glowing blobs
     final angle = t * math.pi * 2 * speed;
     final shortest = size.shortestSide;
 
-    // 2. Slowly drifting colored blobs.
     for (final blob in blobs) {
       final a = angle * blob.cycles + blob.phase;
 
       final dx =
           (blob.centerX + math.cos(a) * blob.radiusX) * size.width;
-
       final dy =
-          (blob.centerY + math.sin(a * 0.8) * blob.radiusY) *
-              size.height;
+          (blob.centerY + math.sin(a * 0.8) * blob.radiusY) * size.height;
 
+      final center = Offset(dx, dy);
+      final radius = blob.size * shortest * 1.4;
+
+      // Soft outer glow
       canvas.drawCircle(
-        Offset(dx, dy),
-        blob.size * shortest * 1.4,
+        center,
+        radius,
         Paint()
-          ..color = blob.color.withOpacity(blobOpacity)
+          ..color = blob.color.withOpacity(blobOpacity * (isDark ? 0.45 : 0.65))
           ..maskFilter = MaskFilter.blur(
             BlurStyle.normal,
             blur,
           ),
       );
+
+      // Inner glow
+      canvas.drawCircle(
+        center,
+        radius * 0.65,
+        Paint()
+          ..color = blob.color.withOpacity(blobOpacity * (isDark ? 0.30 : 0.45))
+          ..maskFilter = MaskFilter.blur(
+            BlurStyle.normal,
+            blur * 0.55,
+          ),
+      );
     }
 
-    // 3. Single subtle touch line with a soft glow.
+    // 3. Touch interaction lines
     for (final line in lines) {
       final ageMs = nowMs - line.birthMs;
 
       if (ageMs < 0 || ageMs > lifeMs) continue;
 
       final life = ageMs / lifeMs;
-      final head =
-          line.origin + line.dir * (line.speed * ageMs / 1000.0);
+      final head = line.origin + line.dir * (line.speed * ageMs / 1000.0);
       final tail = head - line.dir * line.length;
-
-      // Smooth fade as the line disappears.
       final fade = (1 - life) * (1 - life);
       final peak = (lineOpacity * fade).clamp(0.0, 1.0);
-
       final lineRect = Rect.fromPoints(tail, head);
 
-      // Soft outer glow.
+      // Outer glow line
       canvas.drawLine(
         tail,
         head,
@@ -373,7 +487,7 @@ class _BackgroundPainter extends CustomPainter {
           ),
       );
 
-      // Single thin line.
+      // Thin crisp line
       canvas.drawLine(
         tail,
         head,
@@ -381,7 +495,7 @@ class _BackgroundPainter extends CustomPainter {
           ..strokeWidth = line.width
           ..strokeCap = StrokeCap.round
           ..style = PaintingStyle.stroke
-          ..blendMode = BlendMode.plus
+          ..blendMode = isDark ? BlendMode.plus : BlendMode.srcOver
           ..shader = LinearGradient(
             colors: [
               line.color.withOpacity(0),
@@ -393,5 +507,7 @@ class _BackgroundPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _BackgroundPainter oldDelegate) => true;
+  bool shouldRepaint(covariant _BackgroundPainter oldDelegate) {
+    return true;
+  }
 }

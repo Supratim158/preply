@@ -1,9 +1,12 @@
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:preply/screens/Interview/history/interview_history_item.dart';
+import 'package:preply/screens/Interview/history/interview_history_page.dart';
 import 'package:preply/screens/Interview/interview_screen.dart';
 import 'package:preply/screens/home/homescreen.dart';
 import 'package:preply/screens/profile/profile_screen.dart';
+import 'package:preply/screens/reminders/reminder_history_page.dart';
 import 'package:preply/screens/reminders/reminder_screen.dart';
 import 'package:preply/screens/resume/resume_cheker_screen.dart';
 import 'package:preply/settings/settings.dart';
@@ -41,12 +44,14 @@ class EntryScreen extends StatefulWidget {
 
 class _EntryScreenState extends State<EntryScreen> {
   late int _currentIndex;
+  late final PageController _pageController;
 
   @override
   void initState() {
     super.initState();
     EntryScreen._activeState = this;
     _currentIndex = widget.initialIndex;
+    _pageController = PageController(initialPage: widget.initialIndex);
     _initServices();
   }
 
@@ -55,6 +60,7 @@ class _EntryScreenState extends State<EntryScreen> {
     if (EntryScreen._activeState == this) {
       EntryScreen._activeState = null;
     }
+    _pageController.dispose();
     super.dispose();
   }
 
@@ -74,102 +80,90 @@ class _EntryScreenState extends State<EntryScreen> {
   }
 
   void _changeTab(int index) {
-    if (index < 0 || index >= 5) return;
+    if (index < 0 || index >= _screens.length) return;
 
     setState(() {
       _currentIndex = index;
     });
+
+    if (_pageController.hasClients) {
+      final currentPage = _pageController.page ?? _currentIndex.toDouble();
+      if ((index - currentPage.round()).abs() > 1) {
+        _pageController.jumpToPage(index);
+      } else {
+        _pageController.animateToPage(
+          index,
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeInOut,
+        );
+      }
+    }
+  }
+
+  void _onPageChanged(int index) {
+    if (_currentIndex != index) {
+      setState(() {
+        _currentIndex = index;
+      });
+    }
   }
 
   late final List<Widget> _screens = [
-    Homescreen(
-      onNavigateTab: _changeTab,
+    _KeepAlivePage(
+      child: Homescreen(
+        onNavigateTab: _changeTab,
+      ),
     ),
-    const ResumeChekerScreen(),
-    const InterviewScreen(),
-    const ReminderScreen(),
-    const ProfileScreen(),
+    const _KeepAlivePage(child: ResumeChekerScreen()),
+    const _KeepAlivePage(child: InterviewScreen()),
+    const _KeepAlivePage(child: ReminderScreen()),
+    const _KeepAlivePage(child: ProfileScreen()),
   ];
 
   final List<String> _titles = const [
-    'Preply',
+    'P R Ξ P L Y',
     'Resume Checker',
     'Mock Interview',
     'Reminders',
     'Profile',
   ];
 
-  // Two different action buttons for each page.
-  List<Widget> _buildAppBarActions() {
+  // Exactly one action icon on Home (notifications) and Profile (settings), none on other pages.
+  List<Widget> _buildAppBarActions([bool isDark = true]) {
     switch (_currentIndex) {
       case 0:
-      // Home
+        // Home: Notification bell only
         return [
-          _notificationBellIcon(),
-          _appBarIcon(
-            icon: Icons.settings_outlined,
-            tooltip: 'Settings',
-            onTap: _openSettings,
-          ),
+          _notificationBellIcon(isDark),
         ];
 
       case 1:
-      // Resume Checker
-        return [
-          _appBarIcon(
-            icon: Icons.upload_file_rounded,
-            tooltip: 'Upload Resume',
-            onTap: _uploadResume,
-          ),
-          _appBarIcon(
-            icon: Icons.history_rounded,
-            tooltip: 'Resume History',
-            onTap: _openResumeHistory,
-          ),
-        ];
+        // Resume Checker: No icons
+        return [];
 
       case 2:
-      // Mock Interview
+        // Mock Interview: No icons
+        return [];
+
+      case 3:
+        // Reminders: History icon
         return [
           _appBarIcon(
             icon: Icons.history_rounded,
-            tooltip: 'Interview History',
-            onTap: _openInterviewHistory,
-          ),
-          _appBarIcon(
-            icon: Icons.tune_rounded,
-            tooltip: 'Interview Settings',
-            onTap: _openInterviewSettings,
-          ),
-        ];
-
-      case 3:
-      // Reminders
-        return [
-          _appBarIcon(
-            icon: Icons.add_alarm_rounded,
-            tooltip: 'Add Reminder',
-            onTap: _addReminder,
-          ),
-          _appBarIcon(
-            icon: Icons.filter_list_rounded,
-            tooltip: 'Filter Reminders',
-            onTap: _filterReminders,
+            tooltip: 'Reminders History',
+            onTap: _openRemindersHistory,
+            isDark: isDark,
           ),
         ];
 
       case 4:
-      // Profile
+        // Profile: Settings icon only
         return [
           _appBarIcon(
-            icon: Icons.edit_outlined,
-            tooltip: 'Edit Profile',
-            onTap: _editProfile,
-          ),
-          _appBarIcon(
             icon: Icons.settings_outlined,
-            tooltip: 'Profile Settings',
+            tooltip: 'Settings',
             onTap: _openSettings,
+            isDark: isDark,
           ),
         ];
 
@@ -182,20 +176,21 @@ class _EntryScreenState extends State<EntryScreen> {
     required IconData icon,
     required String tooltip,
     required VoidCallback onTap,
+    bool isDark = true,
   }) {
     return IconButton(
       tooltip: tooltip,
       onPressed: onTap,
       icon: Icon(
         icon,
-        color: Colors.white,
+        color: isDark ? Colors.white : const Color(0xFF0F172A),
         size: 23,
       ),
     );
   }
 
   // ── Notification bell with live badge ──────────────────────────
-  Widget _notificationBellIcon() {
+  Widget _notificationBellIcon([bool isDark = true]) {
     return ValueListenableBuilder<int>(
       valueListenable: InAppNotificationService.unreadCountNotifier,
       builder: (context, unreadCount, _) {
@@ -205,9 +200,9 @@ class _EntryScreenState extends State<EntryScreen> {
           icon: Stack(
             clipBehavior: Clip.none,
             children: [
-              const Icon(
+              Icon(
                 Icons.notifications_none_rounded,
-                color: Colors.white,
+                color: isDark ? Colors.white : const Color(0xFF0F172A),
                 size: 23,
               ),
               if (unreadCount > 0)
@@ -220,7 +215,7 @@ class _EntryScreenState extends State<EntryScreen> {
                       color: const Color(0xFFFF4D4F),
                       shape: BoxShape.circle,
                       border: Border.all(
-                        color: const Color(0xFF001A42),
+                        color: isDark ? const Color(0xFF001A42) : Colors.white,
                         width: 1.5,
                       ),
                       boxShadow: [
@@ -278,11 +273,32 @@ class _EntryScreenState extends State<EntryScreen> {
   }
 
   void _openInterviewHistory() {
-    _showMessage('Connect your interview history here');
+    Navigator.of(context).push(
+  MaterialPageRoute(
+    builder: (_) => InterviewHistoryPage(
+      items: InterviewHistoryItem.samples(), // replace with backend data
+      // loadDetails: (item) async {
+      //   // final json = await api.getInterviewAnalysis(item.id);
+      //   // return InterviewResult.fromJson(json);
+      // },
+      onRefresh: () async {
+        // re-fetch the list from your backend
+      },
+    ),
+  ),
+);
   }
 
   void _openInterviewSettings() {
     _showMessage('Connect your interview settings here');
+  }
+
+  void _openRemindersHistory() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => const ReminderHistoryPage(),
+      ),
+    );
   }
 
   void _addReminder() {
@@ -310,9 +326,12 @@ class _EntryScreenState extends State<EntryScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final textColor = isDark ? Colors.white : const Color(0xFF0F172A);
+
     return SafeArea(
       child: Scaffold(
-        backgroundColor: const Color(0xFF001A42),
+        backgroundColor: isDark ? const Color(0xFF001A42) : Colors.transparent,
         extendBody: true,
         body: AnimatedBackground(
           child: CustomScrollView(
@@ -320,11 +339,32 @@ class _EntryScreenState extends State<EntryScreen> {
               SliverAppBar(
                 floating: true,
                 snap: true,
-                pinned: false,
-                backgroundColor: Colors.transparent,
+                pinned: true,
+                automaticallyImplyLeading: false,
+                backgroundColor: isDark
+                    ? Colors.transparent
+                    : const Color(0xFFCBD5E1).withOpacity(0.55),
                 surfaceTintColor: Colors.transparent,
                 elevation: 0,
                 scrolledUnderElevation: 0,
+                flexibleSpace: isDark
+                    ? null
+                    : ClipRect(
+                        child: BackdropFilter(
+                          filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFCBD5E1).withOpacity(0.55),
+                              border: Border(
+                                bottom: BorderSide(
+                                  color: Colors.transparent,
+                                  width: 0.8,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
 
                 title: _currentIndex == 0
                     ? Row(
@@ -337,32 +377,35 @@ class _EntryScreenState extends State<EntryScreen> {
                             fit: BoxFit.contain,
                           ),
                           const SizedBox(width: 10),
-                          const Text(
-                            'Preply',
+                          Text(
+                            'P R Ξ P L Y',
                             style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 26,
+                              color: textColor,
+                              fontSize: 22,
                               fontWeight: FontWeight.bold,
+                              letterSpacing: 1.0,
                             ),
                           ),
                         ],
                       )
                     : Text(
                         _titles[_currentIndex],
-                        style: const TextStyle(
-                          color: Colors.white,
+                        style: TextStyle(
+                          color: textColor,
                           fontSize: 26,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
 
-                actions: _buildAppBarActions(),
+                actions: _buildAppBarActions(isDark),
               ),
 
               SliverFillRemaining(
                 hasScrollBody: true,
-                child: IndexedStack(
-                  index: _currentIndex,
+                child: PageView(
+                  controller: _pageController,
+                  onPageChanged: _onPageChanged,
+                  physics: const BouncingScrollPhysics(),
                   children: _screens,
                 ),
               ),
@@ -376,6 +419,7 @@ class _EntryScreenState extends State<EntryScreen> {
 
   Widget _buildGlassmorphicNavBar() {
     final bottomPadding = MediaQuery.of(context).padding.bottom;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Container(
       margin: EdgeInsets.fromLTRB(
@@ -395,18 +439,30 @@ class _EntryScreenState extends State<EntryScreen> {
             height: 72,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(28),
-              color: Colors.white.withOpacity(0.08),
+              color: isDark
+                  ? Colors.yellow.withOpacity(0.05)
+                  : const Color(0xFFD9E2EC).withOpacity(0.72),
               border: Border.all(
-                color: Colors.white.withOpacity(0.12),
-                width: 1,
+                color: isDark
+                    ? Colors.yellow.withOpacity(0.12)
+                    : Colors.white.withOpacity(0.80),
+                width: 1.2,
               ),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withOpacity(0.25),
-                  blurRadius: 30,
-                  spreadRadius: -5,
-                  offset: const Offset(0, 10),
+                  color: isDark
+                      ? Colors.black.withOpacity(0.25)
+                      : const Color(0xFF64748B).withOpacity(0.14),
+                  blurRadius: 28,
+                  spreadRadius: 0,
+                  offset: const Offset(0, 8),
                 ),
+                if (!isDark)
+                  BoxShadow(
+                    color: Colors.white.withOpacity(0.70),
+                    blurRadius: 1,
+                    offset: const Offset(0, 1),
+                  ),
               ],
             ),
             child: Row(
@@ -417,30 +473,35 @@ class _EntryScreenState extends State<EntryScreen> {
                   Icons.home_rounded,
                   Icons.home_outlined,
                   'Home',
+                  isDark,
                 ),
                 _navItem(
                   1,
                   Icons.description_rounded,
                   Icons.description_outlined,
                   'Resume',
+                  isDark,
                 ),
                 _navItem(
                   2,
                   Icons.voice_chat_rounded,
                   Icons.voice_chat_outlined,
                   'Interview',
+                  isDark,
                 ),
                 _navItem(
                   3,
                   Icons.event_available_rounded,
                   Icons.calendar_month_rounded,
                   'Reminders',
+                  isDark,
                 ),
                 _navItem(
                   4,
                   Icons.person_rounded,
                   Icons.person_outline_rounded,
                   'Profile',
+                  isDark,
                 ),
               ],
             ),
@@ -451,12 +512,17 @@ class _EntryScreenState extends State<EntryScreen> {
   }
 
   Widget _navItem(
-      int index,
-      IconData activeIcon,
-      IconData inactiveIcon,
-      String label,
-      ) {
+    int index,
+    IconData activeIcon,
+    IconData inactiveIcon,
+    String label,
+    bool isDark,
+  ) {
     final bool isActive = _currentIndex == index;
+    final activeColor =
+        isDark ? const Color(0xFFFFF3B0) : const Color(0xFF6C4DFF);
+    final inactiveColor =
+        isDark ? Colors.white.withOpacity(0.35) : const Color(0xFF64748B);
 
     return GestureDetector(
       onTap: () => _changeTab(index),
@@ -477,9 +543,7 @@ class _EntryScreenState extends State<EntryScreen> {
               child: Icon(
                 isActive ? activeIcon : inactiveIcon,
                 key: ValueKey(isActive),
-                color: isActive
-                    ? Colors.white
-                    : Colors.white.withOpacity(0.35),
+                color: isActive ? activeColor : inactiveColor,
                 size: isActive ? 26 : 24,
               ),
             ),
@@ -488,11 +552,8 @@ class _EntryScreenState extends State<EntryScreen> {
               duration: const Duration(milliseconds: 200),
               style: TextStyle(
                 fontSize: 10,
-                fontWeight:
-                isActive ? FontWeight.w600 : FontWeight.w400,
-                color: isActive
-                    ? Colors.white
-                    : Colors.white.withOpacity(0.35),
+                fontWeight: isActive ? FontWeight.w600 : FontWeight.w400,
+                color: isActive ? activeColor : inactiveColor,
               ),
               child: Text(label),
             ),
@@ -504,14 +565,16 @@ class _EntryScreenState extends State<EntryScreen> {
               width: isActive ? 4 : 0,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: Colors.white,
+                color: activeColor,
                 boxShadow: isActive
                     ? [
-                  BoxShadow(
-                    color: Colors.white.withOpacity(0.6),
-                    blurRadius: 6,
-                  ),
-                ]
+                        BoxShadow(
+                          color: isDark
+                              ? const Color(0xFFFFC107)
+                              : const Color(0xFF6C4DFF).withOpacity(0.6),
+                          blurRadius: 6,
+                        ),
+                      ]
                     : [],
               ),
             ),
@@ -519,5 +582,26 @@ class _EntryScreenState extends State<EntryScreen> {
         ),
       ),
     );
+  }
+}
+
+class _KeepAlivePage extends StatefulWidget {
+  final Widget child;
+
+  const _KeepAlivePage({required this.child});
+
+  @override
+  State<_KeepAlivePage> createState() => _KeepAlivePageState();
+}
+
+class _KeepAlivePageState extends State<_KeepAlivePage>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return widget.child;
   }
 }

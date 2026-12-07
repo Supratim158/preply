@@ -1,23 +1,29 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:preply/theme/app_colors.dart';
 import 'package:preply/widgets/animated_button.dart';
 import 'ats_setup.dart';
 
 class RateResumeCard extends StatelessWidget {
   final VoidCallback? onTap;
+  final VoidCallback? onAfterSheet;
+  final int? recentScore;
+  final String? targetRole;
 
   const RateResumeCard({
     super.key,
     this.onTap,
+    this.onAfterSheet,
+    this.recentScore,
+    this.targetRole,
   });
 
   @override
   Widget build(BuildContext context) {
     const accent = Color(0xFF7EA7FF);
-    const muted = Color(0xFF929DB1);
 
     return ClipRRect(
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(24),
       child: BackdropFilter(
         filter: ImageFilter.blur(
           sigmaX: 15,
@@ -25,13 +31,14 @@ class RateResumeCard extends StatelessWidget {
         ),
         child: Container(
           width: double.infinity,
-          padding: const EdgeInsets.all(18),
+          padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
-            color: Colors.white.withOpacity(0.055),
-            borderRadius: BorderRadius.circular(20),
+            color: context.cardBg,
+            borderRadius: BorderRadius.circular(24),
             border: Border.all(
-              color: Colors.white.withOpacity(0.12),
+              color: context.cardBorder,
             ),
+            boxShadow: context.cardShadow,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -52,23 +59,23 @@ class RateResumeCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 12),
-                  const Expanded(
+                  Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
                           'Rate My Resume',
                           style: TextStyle(
-                            color: Color(0xFFDCE5F7),
+                            color: context.textPrimary,
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
                           ),
                         ),
-                        SizedBox(height: 4),
+                        const SizedBox(height: 4),
                         Text(
                           'Optimize your resume for any job role',
                           style: TextStyle(
-                            color: muted,
+                            color: context.textSecondary,
                             fontSize: 12,
                           ),
                         ),
@@ -80,7 +87,7 @@ class RateResumeCard extends StatelessWidget {
 
               const SizedBox(height: 22),
 
-              // Dummy resume container
+              // Resume analysis feature container
               const _InfoContainer(
                 icon: Icons.description_outlined,
                 title: 'Resume Analysis',
@@ -90,7 +97,7 @@ class RateResumeCard extends StatelessWidget {
 
               const SizedBox(height: 12),
 
-              // Dummy job role container
+              // Job role matching feature container
               const _InfoContainer(
                 icon: Icons.work_outline_rounded,
                 title: 'Job Role Matching',
@@ -108,6 +115,7 @@ class RateResumeCard extends StatelessWidget {
                     onTap!();
                   } else {
                     await showAtsResumeSheet(context: context);
+                    onAfterSheet?.call();
                   }
                 },
               ),
@@ -138,10 +146,10 @@ class _InfoContainer extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.025),
+        color: context.innerCardBg,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: Colors.white.withOpacity(0.09),
+          color: context.innerCardBorder,
         ),
       ),
       child: Row(
@@ -155,7 +163,7 @@ class _InfoContainer extends StatelessWidget {
             child: Icon(
               icon,
               color: color,
-              size: 22,
+              size: 20,
             ),
           ),
           const SizedBox(width: 12),
@@ -165,28 +173,22 @@ class _InfoContainer extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: const TextStyle(
-                    color: Color(0xFFDCE5F7),
-                    fontSize: 13,
+                  style: TextStyle(
+                    color: context.textPrimary,
+                    fontSize: 14,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 2),
                 Text(
                   subtitle,
-                  style: const TextStyle(
-                    color: Color(0xFF929DB1),
-                    fontSize: 11,
-                    height: 1.4,
+                  style: TextStyle(
+                    color: context.textSecondary,
+                    fontSize: 12,
                   ),
                 ),
               ],
             ),
-          ),
-          Icon(
-            Icons.check_circle_outline_rounded,
-            color: color.withOpacity(0.8),
-            size: 19,
           ),
         ],
       ),
